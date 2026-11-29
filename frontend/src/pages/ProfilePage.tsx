@@ -77,7 +77,7 @@ export function ProfilePage() {
     try {
       const [prof, usersRes] = await Promise.all([
         apiFetch<ProfileResponse>(`/api/users/${username}`),
-        apiFetch<{ items: UserSummary[] }>('/api/users?limit=20'),
+        apiFetch<{ items: UserSummary[] }>('/api/users?following=true&limit=60'),
       ]);
       setProfile(prof);
       setTop4Draft(prof.user.topFourAlbums ?? []);
@@ -364,7 +364,7 @@ export function ProfilePage() {
               <option value="">
                 {!isOwnProfile && currentUser
                   ? `vs @${currentUser.username} (You)`
-                  : 'Compare with listener...'}
+                  : 'Compare with someone you follow...'}
               </option>
               {directoryUsers.map((u) => (
                 <option key={u._id} value={u.username}>

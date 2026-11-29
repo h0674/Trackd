@@ -281,40 +281,81 @@ async function searchSpotify(
     throw new Error(`Spotify search failed (${res.status})`);
   }
   const data = (await res.json()) as any;
-  const albumItems: ExternalAlbumSearchItem[] = (data?.albums?.items ?? []).map((alb: any) => ({
-    provider: 'spotify' as const,
-    resultType: 'album' as const,
-    externalId: alb.id,
-    title: alb.name,
-    artist: (alb.artists || []).map((a: any) => a.name).join(', '),
-    releaseYear: parseReleaseYear(alb.release_date),
-    coverImageUrl: alb.images?.[0]?.url || alb.images?.[1]?.url || '',
-    trackCount: alb.total_tracks || 0,
-    spotifyId: alb.id,
-    spotifyUrl: alb.external_urls?.spotify,
-  }));
+  const lowerQuery = query.toLowerCase();
+  const wantsMinor =
+    lowerQuery.includes('remix') ||
+    lowerQuery.includes('b-side') ||
+    lowerQuery.includes('single') ||
+    lowerQuery.includes('ep') ||
+    lowerQuery.includes('karaoke');
 
-  const songItems: ExternalAlbumSearchItem[] = (data?.tracks?.items ?? []).map((tr: any) => ({
-    provider: 'spotify' as const,
-    resultType: 'song' as const,
-    externalId: tr.album?.id || tr.id,
-    title: tr.name,
-    artist: (tr.artists || []).map((a: any) => a.name).join(', '),
-    releaseYear: parseReleaseYear(tr.album?.release_date),
-    coverImageUrl: tr.album?.images?.[0]?.url || tr.album?.images?.[1]?.url || '',
-    trackCount: 1,
-    duration: formatMsToDuration(Number(tr.duration_ms) || 0),
-    spotifyId: tr.album?.id,
-    spotifyUrl: tr.external_urls?.spotify,
-  }));
+  const seenSongs = new Set<string>();
+  const songEntries: { item: ExternalAlbumSearchItem; score: number; order: number }[] = [];
+  (data?.tracks?.items ?? []).forEach((tr: any, idx: number) => {
+    if (!tr?.name) return;
+    const title = String(tr.name);
+    const artist = (tr.artists || []).map((a: any) => a.name).join(', ') || 'Unknown Artist';
+    const normKey = `${normalizeTitleForMatch(title)}::${artist.toLowerCase()}`;
+    if (seenSongs.has(normKey)) return;
+    seenSongs.add(normKey);
 
-  const merged: ExternalAlbumSearchItem[] = [];
-  const maxLen = Math.max(albumItems.length, songItems.length);
-  for (let i = 0; i < maxLen && merged.length < limit; i += 1) {
-    if (albumItems[i]) merged.push(albumItems[i]);
-    if (merged.length < limit && songItems[i]) merged.push(songItems[i]);
-  }
-  return merged;
+    const item: ExternalAlbumSearchItem = {
+      provider: 'spotify',
+      resultType: 'song',
+      externalId: tr.album?.id || tr.id,
+      title,
+      artist,
+      releaseYear: parseReleaseYear(tr.album?.release_date),
+      coverImageUrl: tr.album?.images?.[0]?.url || tr.album?.images?.[1]?.url || '',
+      trackCount: 1,
+      duration: formatMsToDuration(Number(tr.duration_ms) || 0),
+      spotifyId: tr.album?.id,
+      spotifyUrl: tr.external_urls?.spotify,
+    };
+    const popBonus = Math.round((Number(tr.popularity) || 0) * 0.25);
+    songEntries.push({
+      item,
+      score: scoreSearchCandidate(item, query, idx, wantsMinor) + popBonus,
+      order: idx,
+    });
+  });
+
+  const seenAlbums = new Set<string>();
+  const albumEntries: { item: ExternalAlbumSearchItem; score: number; order: number }[] = [];
+  (data?.albums?.items ?? []).forEach((alb: any, idx: number) => {
+    if (!alb?.id || !alb?.name) return;
+    const title = String(alb.name);
+    const artist = (alb.artists || []).map((a: any) => a.name).join(', ') || 'Unknown Artist';
+    const trackCount = Number(alb.total_tracks) || 0;
+    const normKey = `${normalizeTitleForMatch(title)}::${artist.toLowerCase()}`;
+    const isSingleWrapper = trackCount <= 2 || /-\s*(single|ep)\s*$/i.test(title.trim());
+    if (isSingleWrapper && seenSongs.has(normKey)) return;
+    if (seenAlbums.has(normKey)) return;
+    seenAlbums.add(normKey);
+
+    const item: ExternalAlbumSearchItem = {
+      provider: 'spotify',
+      resultType: 'album',
+      externalId: alb.id,
+      title,
+      artist,
+      releaseYear: parseReleaseYear(alb.release_date),
+      coverImageUrl: alb.images?.[0]?.url || alb.images?.[1]?.url || '',
+      trackCount,
+      spotifyId: alb.id,
+      spotifyUrl: alb.external_urls?.spotify,
+    };
+    albumEntries.push({
+      item,
+      score: scoreSearchCandidate(item, query, idx, wantsMinor),
+      order: idx,
+    });
+  });
+
+  return [...songEntries, ...albumEntries]
+    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .slice(0, limit)
+    .map((entry) => entry.item);
 }
 
 async function getSpotifyAlbum(albumId: string): Promise<NormalizedExternalAlbum> {
