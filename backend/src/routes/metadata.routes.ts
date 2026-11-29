@@ -15,6 +15,7 @@ const router = Router();
 const searchSchema = z.object({
   q: z.string().trim().min(2, 'Search query must be at least 2 characters').max(160),
   limit: z.coerce.number().int().min(1).max(20).default(8),
+  type: z.enum(['all', 'artist']).default('all'),
 });
 
 const importSchema = z.object({
@@ -35,7 +36,11 @@ router.get('/search', async (req, res) => {
     return;
   }
 
-  const result = await searchExternalAlbums(parsed.data.q, parsed.data.limit);
+  const result = await searchExternalAlbums(
+    parsed.data.q,
+    parsed.data.limit,
+    parsed.data.type
+  );
   res.json(result);
 });
 

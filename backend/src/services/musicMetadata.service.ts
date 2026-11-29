@@ -2,6 +2,7 @@ import { Album, CANONICAL_GENRES, COVER_MOTIFS, type ICoverArt, type ITrackItem 
 import { env } from '../config/env.js';
 
 export type MetadataProvider = 'spotify' | 'itunes' | 'deezer';
+export type SearchType = 'all' | 'artist';
 
 export interface ExternalAlbumSearchItem {
   provider: MetadataProvider;
@@ -258,7 +259,8 @@ function parseReleaseYear(dateStr?: string): number {
 
 async function searchSpotify(
   query: string,
-  limit: number
+  limit: number,
+  searchType: SearchType = 'all'
 ): Promise<ExternalAlbumSearchItem[]> {
   const token = await getSpotifyAccessToken();
   const directAlbumId = parseSpotifyAlbumIdFromInput(query);
@@ -287,8 +289,9 @@ async function searchSpotify(
     ];
   }
 
+  const spotifyQuery = searchType === 'artist' ? `artist:${query}` : query;
   const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(
-    query
+    spotifyQuery
   )}&type=album,track&limit=${limit}`;
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
@@ -331,7 +334,7 @@ async function searchSpotify(
     const popBonus = Math.round((Number(tr.popularity) || 0) * 0.25);
     songEntries.push({
       item,
-      score: scoreSearchCandidate(item, query, idx, wantsMinor) + popBonus,
+      score: scoreSearchCandidate(item, query, idx, wantsMinor, searchType) + popBonus,
       order: idx,
     });
   });
@@ -363,12 +366,18 @@ async function searchSpotify(
     };
     albumEntries.push({
       item,
-      score: scoreSearchCandidate(item, query, idx, wantsMinor),
+      score: scoreSearchCandidate(item, query, idx, wantsMinor, searchType),
       order: idx,
     });
   });
 
-  return [...songEntries, ...albumEntries]
+  const merged = [...songEntries, ...albumEntries];
+  const filtered =
+    searchType === 'artist'
+      ? filterArtistSearchMatches(merged, query)
+      : merged;
+
+  return filtered
     .sort((a, b) => b.score - a.score || a.order - b.order)
     .slice(0, limit)
     .map((entry) => entry.item);
@@ -553,11 +562,27 @@ export function spreadSameAlbumAndArtist(
   return ordered;
 }
 
+function filterArtistSearchMatches<
+  T extends { item: ExternalAlbumSearchItem; score: number; order: number }
+>(entries: T[], rawQuery: string): T[] {
+  const qLower = rawQuery.toLowerCase().trim();
+  const queryWords = qLower.split(/\s+/).filter((w) => w.length >= 2);
+
+  const matching = entries.filter(({ item }) => {
+    const artistLower = item.artist.toLowerCase().trim();
+    if (artistLower.includes(qLower)) return true;
+    return queryWords.length > 0 && queryWords.every((w) => artistLower.includes(w));
+  });
+
+  return matching.length > 0 ? matching : entries;
+}
+
 function scoreSearchCandidate(
   item: ExternalAlbumSearchItem,
   rawQuery: string,
   providerOrderIdx: number,
-  wantsMinor: boolean
+  wantsMinor: boolean,
+  searchType: SearchType = 'all'
 ): number {
   const qNorm = normalizeTitleForMatch(rawQuery);
   const titleNorm = normalizeTitleForMatch(item.title);
@@ -566,8 +591,49 @@ function scoreSearchCandidate(
   const artistLower = item.artist.toLowerCase().trim();
   const combined = `${titleNorm} ${artistLower}`;
   const queryWords = qNorm.split(/\s+/).filter((w) => w.length >= 2);
+  const rawQueryWords = rawLowerQuery.split(/\s+/).filter((w) => w.length >= 2);
 
   let score = Math.max(0, 40 - providerOrderIdx * 2);
+
+  if (searchType === 'artist') {
+    if (artistLower === rawLowerQuery) {
+      score += 160;
+    } else if (artistLower.startsWith(rawLowerQuery)) {
+      score += 120;
+    } else if (
+      rawQueryWords.length > 0 &&
+      rawQueryWords.every((w) => artistLower.includes(w))
+    ) {
+      score += 90;
+    } else if (artistLower.includes(rawLowerQuery)) {
+      score += 60;
+    } else {
+      score -= 150;
+    }
+
+    if (item.resultType === 'album') {
+      const tc = item.trackCount || 0;
+      if (!wantsMinor && tc > 0 && tc < 5) {
+        score -= 25;
+      }
+      if (
+        !wantsMinor &&
+        (rawLowerTitle.includes('b-sides') ||
+          rawLowerTitle.includes('remix') ||
+          rawLowerTitle.includes('karaoke') ||
+          rawLowerTitle.includes('tribute') ||
+          rawLowerTitle.includes(' - single') ||
+          rawLowerTitle.includes(' - ep'))
+      ) {
+        score -= 35;
+      }
+      if (tc >= 5) {
+        score += 15;
+      }
+    }
+
+    return score;
+  }
 
   if (rawLowerTitle === rawLowerQuery) {
     score += 135;
@@ -579,6 +645,12 @@ function scoreSearchCandidate(
     score += 60;
   } else if (titleNorm.includes(qNorm)) {
     score += 40;
+  }
+
+  if (artistLower === rawLowerQuery) {
+    score += 115;
+  } else if (artistLower.startsWith(rawLowerQuery)) {
+    score += 65;
   }
 
   if (queryWords.length > 0 && queryWords.every((w) => combined.includes(w))) {
@@ -621,15 +693,17 @@ function scoreSearchCandidate(
 async function searchItunes(
   query: string,
   limit: number,
-  country = 'US'
+  country = 'US',
+  searchType: SearchType = 'all'
 ): Promise<ExternalAlbumSearchItem[]> {
   const fetchLimit = Math.min(25, Math.max(limit * 2, 12));
+  const artistParam = searchType === 'artist' ? '&attribute=artistTerm' : '';
   const albumUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(
     query
-  )}&country=${encodeURIComponent(country)}&entity=album&limit=${fetchLimit}`;
+  )}&country=${encodeURIComponent(country)}&entity=album${artistParam}&limit=${fetchLimit}`;
   const songUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(
     query
-  )}&country=${encodeURIComponent(country)}&entity=song&limit=${fetchLimit}`;
+  )}&country=${encodeURIComponent(country)}&entity=song${artistParam}&limit=${fetchLimit}`;
 
   const [albumSettled, songSettled] = await Promise.allSettled([
     fetch(albumUrl, { signal: AbortSignal.timeout(8000) }),
@@ -686,7 +760,7 @@ async function searchItunes(
 
     songEntries.push({
       item,
-      score: scoreSearchCandidate(item, query, idx, wantsMinor),
+      score: scoreSearchCandidate(item, query, idx, wantsMinor, searchType),
       order: idx,
     });
   });
@@ -723,12 +797,18 @@ async function searchItunes(
 
     albumEntries.push({
       item,
-      score: scoreSearchCandidate(item, query, idx, wantsMinor),
+      score: scoreSearchCandidate(item, query, idx, wantsMinor, searchType),
       order: idx,
     });
   });
 
-  const ranked = [...songEntries, ...albumEntries].sort(
+  const merged = [...songEntries, ...albumEntries];
+  const filtered =
+    searchType === 'artist'
+      ? filterArtistSearchMatches(merged, query)
+      : merged;
+
+  const ranked = filtered.sort(
     (a, b) => b.score - a.score || a.order - b.order
   );
 
@@ -878,7 +958,8 @@ async function attachCatalogMatches(
 
 export async function searchExternalAlbums(
   query: string,
-  limit = 8
+  limit = 8,
+  searchType: SearchType = 'all'
 ): Promise<{
   provider: MetadataProvider;
   spotifyConfigured: boolean;
@@ -892,14 +973,14 @@ export async function searchExternalAlbums(
 
   if (spotifyConfigured) {
     try {
-      rawItems = await searchSpotify(cleanQuery, limit);
+      rawItems = await searchSpotify(cleanQuery, limit, searchType);
     } catch (err) {
       console.warn('[metadata] Spotify search failed, falling back to iTunes:', err);
       provider = 'itunes';
-      rawItems = await searchItunes(cleanQuery, limit);
+      rawItems = await searchItunes(cleanQuery, limit, 'US', searchType);
     }
   } else {
-    rawItems = await searchItunes(cleanQuery, limit);
+    rawItems = await searchItunes(cleanQuery, limit, 'US', searchType);
   }
 
   const items = await attachCatalogMatches(rawItems);

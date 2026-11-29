@@ -683,4 +683,74 @@ describe('Trackd Metadata-First Integration Suite', () => {
     expect(followerSpot.body.recentReviews).toHaveLength(1);
     expect(followerSpot.body.recentReviews[0].user.username).toBe('alex_crates');
   });
+
+  it('11. Supports Search by Artist (GET /api/metadata/search?type=artist) using attribute=artistTerm and filters unrelated artists', async () => {
+    const requestedUrls: string[] = [];
+    const artistSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      requestedUrls.push(url);
+      if (url.includes('entity=album') && url.includes('attribute=artistTerm')) {
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                wrapperType: 'collection',
+                collectionId: 4001,
+                collectionName: 'Discovery',
+                artistName: 'Daft Punk',
+                releaseDate: '2001-03-13T08:00:00Z',
+                artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/Discovery/100x100bb.jpg',
+                trackCount: 14,
+              },
+              {
+                wrapperType: 'collection',
+                collectionId: 4002,
+                collectionName: 'Daft Punk - Single',
+                artistName: 'Steven Alesso',
+                releaseDate: '2020-01-01T08:00:00Z',
+                artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/Other/100x100bb.jpg',
+                trackCount: 1,
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('entity=song') && url.includes('attribute=artistTerm')) {
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                wrapperType: 'track',
+                kind: 'song',
+                trackId: 5001,
+                trackName: 'One More Time',
+                artistName: 'Daft Punk',
+                trackTimeMillis: 320000,
+                releaseDate: '2001-03-13T08:00:00Z',
+                artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/OMT/100x100bb.jpg',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('Not mocked', { status: 404 });
+    });
+
+    try {
+      const res = await request(app).get('/api/metadata/search?q=Daft+Punk&type=artist');
+      expect(res.status).toBe(200);
+      expect(requestedUrls.some((u) => u.includes('attribute=artistTerm'))).toBe(true);
+      expect(res.body.items.length).toBeGreaterThanOrEqual(2);
+      expect(res.body.items.every((i: { artist: string }) => i.artist === 'Daft Punk')).toBe(
+        true
+      );
+      expect(
+        res.body.items.some((i: { artist: string }) => i.artist === 'Steven Alesso')
+      ).toBe(false);
+    } finally {
+      artistSpy.mockRestore();
+    }
+  });
 });

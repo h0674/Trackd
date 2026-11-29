@@ -51,6 +51,7 @@ export function HomePage() {
   const [loading, setLoading] = useState(true);
 
   const [query, setQuery] = useState('');
+  const [searchType, setSearchType] = useState<'all' | 'artist'>('all');
   const [liveResults, setLiveResults] = useState<ExternalAlbumSearchItem[]>([]);
   const [searching, setSearching] = useState(false);
   const [openingId, setOpeningId] = useState<string | null>(null);
@@ -102,9 +103,12 @@ export function HomePage() {
       try {
         const res = await apiFetch<{
           items: ExternalAlbumSearchItem[];
-        }>(`/api/metadata/search?q=${encodeURIComponent(trimmed)}&limit=8`, {
-          signal: controller.signal,
-        });
+        }>(
+          `/api/metadata/search?q=${encodeURIComponent(trimmed)}&limit=8&type=${searchType}`,
+          {
+            signal: controller.signal,
+          }
+        );
         setLiveResults(res.items);
       } catch {
         // ignore abort
@@ -117,7 +121,7 @@ export function HomePage() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, searchType]);
 
   const handleOpenRelease = async (item: ExternalAlbumSearchItem) => {
     if (item.existingSlug) {
@@ -175,7 +179,11 @@ export function HomePage() {
           onSubmit={(e) => {
             e.preventDefault();
             if (query.trim()) {
-              navigate(`/albums?q=${encodeURIComponent(query.trim())}`);
+              navigate(
+                `/albums?q=${encodeURIComponent(query.trim())}${
+                  searchType === 'artist' ? '&type=artist' : ''
+                }`
+              );
             }
           }}
           className="mt-6"
@@ -190,9 +198,33 @@ export function HomePage() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search any album or song..."
+                placeholder={
+                  searchType === 'artist'
+                    ? 'Search by artist name...'
+                    : 'Search any album, song, or artist...'
+                }
                 className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] py-3.5 pl-11 pr-4 text-sm text-[#F5F3EE] placeholder-[#8D8A9B] focus:border-[#FF3D5A]"
               />
+            </div>
+            <div
+              role="group"
+              aria-label="Search filter"
+              className="inline-flex shrink-0 items-center rounded-xl border border-[#2F2F42] bg-[#0A0A0E] p-1"
+            >
+              {(['all', 'artist'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setSearchType(mode)}
+                  className={`cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold capitalize transition ${
+                    searchType === mode
+                      ? 'bg-[#FF3D5A] text-white'
+                      : 'text-[#A9A6B3] hover:text-[#F5F3EE]'
+                  }`}
+                >
+                  {mode === 'all' ? 'All' : 'Artist'}
+                </button>
+              ))}
             </div>
             <button
               type="submit"
@@ -205,17 +237,21 @@ export function HomePage() {
           {query.trim().length >= 2 && (
             <div className="mt-3 rounded-xl border border-[#242433] bg-[#0A0A0E] p-3">
               <div className="mb-2 flex items-center justify-between px-1 text-[11px] text-[#8D8A9B]">
-                <span>Matching songs &amp; albums</span>
-                <span>Click any cover to open</span>
+                <span>
+                  {searchType === 'artist'
+                    ? 'Releases by matching artists'
+                    : 'Matching songs & albums'}
+                </span>
+                <span>Click any release to view</span>
               </div>
               {searching ? (
                 <div className="flex items-center gap-2 px-2 py-5 text-xs text-[#A9A6B3]">
                   <Loader2 size={14} className="animate-spin text-[#38E08D]" />
-                  Searching songs &amp; albums...
+                  Searching {searchType === 'artist' ? 'artists' : 'songs & albums'}...
                 </div>
               ) : liveResults.length === 0 ? (
                 <p className="px-2 py-4 text-xs text-[#8D8A9B]">
-                  No songs or albums matched “{query}”.
+                  No {searchType === 'artist' ? 'artist releases' : 'songs or albums'} matched “{query}”.
                 </p>
               ) : (
                 <div className="stage-wall grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -234,7 +270,7 @@ export function HomePage() {
                             handleOpenRelease(item);
                           }
                         }}
-                        className={`stage-tile flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-[#242433] bg-[#14141C] p-2.5 text-left ${
+                        className={`stage-tile group flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-[#242433] bg-[#14141C] p-2.5 text-left ${
                           openingId ? 'pointer-events-none opacity-60' : ''
                         }`}
                       >
@@ -249,7 +285,7 @@ export function HomePage() {
                             <div className="h-12 w-12 shrink-0 rounded-md bg-[#1C1C28]" />
                           )}
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-bold text-[#F5F3EE]">
+                            <p className="truncate text-xs font-bold text-[#F5F3EE] group-hover:text-[#FF3D5A]">
                               {item.title}
                             </p>
                             <p className="truncate text-[11px] text-[#A9A6B3]">
@@ -258,14 +294,16 @@ export function HomePage() {
                             <span className="mt-0.5 inline-block rounded-full bg-[#0A0A0E] px-2 py-0.2 text-[10px] font-medium text-[#8D8A9B]">
                               {item.resultType === 'song'
                                 ? `Song${item.duration ? ` · ${item.duration}` : ''}`
-                                : `Album · ${item.trackCount} tracks`}
+                                : `Album · ${item.trackCount} ${
+                                    item.trackCount === 1 ? 'track' : 'tracks'
+                                  }`}
                             </span>
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
-                          <span className="text-[11px] font-bold text-[#38E08D]">
-                            {busy ? '...' : 'Open'}
-                          </span>
+                          {busy && (
+                            <Loader2 size={13} className="animate-spin text-[#FF3D5A]" />
+                          )}
                           <ItemOptionsMenu target={{ type: 'external', item }} />
                         </div>
                       </div>

@@ -82,7 +82,7 @@ export function Navbar() {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search any album or song..."
+                  placeholder="Search album, song, or artist..."
                   className="w-60 rounded-full border border-[#242433] bg-[#0A0A0E] py-1.5 pl-8 pr-3 text-sm text-[#F5F3EE] placeholder-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none xl:w-64"
                 />
               </div>
@@ -156,7 +156,7 @@ export function Navbar() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search any album or song..."
+                placeholder="Search album, song, or artist..."
                 className="w-full rounded-lg border border-[#242433] bg-[#0A0A0E] px-3 py-2 text-sm text-[#F5F3EE]"
               />
             </form>
