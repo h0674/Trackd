@@ -28,15 +28,12 @@ export function AlbumsPage() {
   const [loading, setLoading] = useState(true);
 
   const q = searchParams.get('q') || '';
-  const searchType: 'all' | 'artist' =
-    searchParams.get('type') === 'artist' ? 'artist' : 'all';
   const genre = searchParams.get('genre') || 'all';
   const decade = searchParams.get('decade') || '';
   const sort = searchParams.get('sort') || 'weighted';
   const page = Number(searchParams.get('page') || '1');
 
   const [inputQ, setInputQ] = useState(q);
-  const [inputType, setInputType] = useState<'all' | 'artist'>(searchType);
 
   const [liveResults, setLiveResults] = useState<ExternalAlbumSearchItem[]>([]);
   const [liveSearching, setLiveSearching] = useState(false);
@@ -47,10 +44,6 @@ export function AlbumsPage() {
   }, [q]);
 
   useEffect(() => {
-    setInputType(searchType);
-  }, [searchType]);
-
-  useEffect(() => {
     const trimmed = q.trim();
     if (trimmed.length < 2) {
       setLiveResults([]);
@@ -59,7 +52,7 @@ export function AlbumsPage() {
 
     setLiveSearching(true);
     apiFetch<{ items: ExternalAlbumSearchItem[] }>(
-      `/api/metadata/search?q=${encodeURIComponent(trimmed)}&limit=18&type=${searchType}`
+      `/api/metadata/search?q=${encodeURIComponent(trimmed)}&limit=18`
     )
       .then((res) => {
         setLiveResults(res.items);
@@ -68,7 +61,7 @@ export function AlbumsPage() {
         toast.error(err.message || 'Search failed');
       })
       .finally(() => setLiveSearching(false));
-  }, [q, searchType]);
+  }, [q]);
 
   useEffect(() => {
     if (q.trim().length >= 2) {
@@ -131,21 +124,12 @@ export function AlbumsPage() {
     const trimmed = inputQ.trim();
     if (!trimmed) {
       next.delete('q');
-      next.delete('type');
     } else {
       next.set('q', trimmed);
-      if (inputType === 'artist') next.set('type', 'artist');
-      else next.delete('type');
     }
+    next.delete('type');
     next.delete('page');
     setSearchParams(next);
-  };
-
-  const handleSelectSearchType = (mode: 'all' | 'artist') => {
-    setInputType(mode);
-    if (q.trim().length >= 2) {
-      updateParam('type', mode === 'artist' ? 'artist' : '');
-    }
   };
 
   const isSearchMode = q.trim().length >= 2;
@@ -168,7 +152,7 @@ export function AlbumsPage() {
           </p>
         </div>
 
-        <form onSubmit={handleSearchSubmit} className="flex flex-wrap items-center gap-2">
+        <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
           <div className="relative">
             <Search
               size={15}
@@ -178,33 +162,9 @@ export function AlbumsPage() {
               type="search"
               value={inputQ}
               onChange={(e) => setInputQ(e.target.value)}
-              placeholder={
-                inputType === 'artist'
-                  ? 'Search by artist name...'
-                  : 'Search any album, song, or artist...'
-              }
-              className="w-60 rounded-full border border-[#242433] bg-[#14141C] py-2 pl-9 pr-4 text-sm text-[#F5F3EE] placeholder-[#8D8A9B] sm:w-72"
+              placeholder="Search any song, album, or artist..."
+              className="w-64 rounded-full border border-[#242433] bg-[#14141C] py-2 pl-9 pr-4 text-sm text-[#F5F3EE] placeholder-[#8D8A9B] sm:w-80"
             />
-          </div>
-          <div
-            role="group"
-            aria-label="Search filter"
-            className="inline-flex items-center rounded-full border border-[#242433] bg-[#14141C] p-0.5"
-          >
-            {(['all', 'artist'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => handleSelectSearchType(mode)}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition ${
-                  inputType === mode
-                    ? 'bg-[#FF3D5A] text-white'
-                    : 'text-[#A9A6B3] hover:text-[#F5F3EE]'
-                }`}
-              >
-                {mode === 'all' ? 'All' : 'Artist'}
-              </button>
-            ))}
           </div>
           <button
             type="submit"

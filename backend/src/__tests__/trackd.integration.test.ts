@@ -735,6 +735,30 @@ describe('Trackd Metadata-First Integration Suite', () => {
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }
+      if (url.includes('entity=album')) {
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                wrapperType: 'collection',
+                collectionId: 4003,
+                collectionName: 'Daft - Single',
+                artistName: 'Husky Loops',
+                releaseDate: '2018-01-01T08:00:00Z',
+                artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/Husky/100x100bb.jpg',
+                trackCount: 1,
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('entity=song')) {
+        return new Response(JSON.stringify({ results: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       return new Response('Not mocked', { status: 404 });
     });
 
@@ -749,6 +773,14 @@ describe('Trackd Metadata-First Integration Suite', () => {
       expect(
         res.body.items.some((i: { artist: string }) => i.artist === 'Steven Alesso')
       ).toBe(false);
+
+      const unifiedRes = await request(app).get('/api/metadata/search?q=Daft+Punk');
+      expect(unifiedRes.status).toBe(200);
+      expect(unifiedRes.body.items.length).toBeGreaterThanOrEqual(2);
+      expect(unifiedRes.body.items[0].artist).toBe('Daft Punk');
+      expect(
+        unifiedRes.body.items.some((i: { title: string }) => i.title === 'One More Time')
+      ).toBe(true);
     } finally {
       artistSpy.mockRestore();
     }

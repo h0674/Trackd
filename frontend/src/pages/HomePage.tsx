@@ -51,7 +51,6 @@ export function HomePage() {
   const [loading, setLoading] = useState(true);
 
   const [query, setQuery] = useState('');
-  const [searchType, setSearchType] = useState<'all' | 'artist'>('all');
   const [liveResults, setLiveResults] = useState<ExternalAlbumSearchItem[]>([]);
   const [searching, setSearching] = useState(false);
   const [openingId, setOpeningId] = useState<string | null>(null);
@@ -103,12 +102,9 @@ export function HomePage() {
       try {
         const res = await apiFetch<{
           items: ExternalAlbumSearchItem[];
-        }>(
-          `/api/metadata/search?q=${encodeURIComponent(trimmed)}&limit=8&type=${searchType}`,
-          {
-            signal: controller.signal,
-          }
-        );
+        }>(`/api/metadata/search?q=${encodeURIComponent(trimmed)}&limit=8`, {
+          signal: controller.signal,
+        });
         setLiveResults(res.items);
       } catch {
         // ignore abort
@@ -121,7 +117,7 @@ export function HomePage() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, searchType]);
+  }, [query]);
 
   const handleOpenRelease = async (item: ExternalAlbumSearchItem) => {
     if (item.existingSlug) {
@@ -159,31 +155,20 @@ export function HomePage() {
             'radial-gradient(circle at 82% 14%, rgba(255, 61, 90, 0.16), transparent 46%), #14141C',
         }}
       >
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-          <div>
-            <h1 className="font-display text-3xl font-extrabold text-[#F5F3EE] sm:text-5xl">
-              Discover, rate, and track every song &amp; album.
-            </h1>
-            <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[#A9A6B3] sm:text-base">
-              Search any song or album to read user reviews, curate ranked lists, and build your personal catalog.
-            </p>
-          </div>
-          {data && (
-            <div className="font-mono-num shrink-0 text-xs text-[#8D8A9B]">
-              {data.counts.totalAlbums} Releases · {data.counts.totalReviews} Ratings
-            </div>
-          )}
+        <div>
+          <h1 className="font-display text-3xl font-extrabold text-[#F5F3EE] sm:text-5xl">
+            Discover, rate, and track every song &amp; album.
+          </h1>
+          <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[#A9A6B3] sm:text-base">
+            Search any song, album, or artist to read user reviews, curate ranked lists, and build your personal catalog.
+          </p>
         </div>
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
             if (query.trim()) {
-              navigate(
-                `/albums?q=${encodeURIComponent(query.trim())}${
-                  searchType === 'artist' ? '&type=artist' : ''
-                }`
-              );
+              navigate(`/albums?q=${encodeURIComponent(query.trim())}`);
             }
           }}
           className="mt-6"
@@ -198,33 +183,9 @@ export function HomePage() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={
-                  searchType === 'artist'
-                    ? 'Search by artist name...'
-                    : 'Search any album, song, or artist...'
-                }
+                placeholder="Search any song, album, or artist..."
                 className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] py-3.5 pl-11 pr-4 text-sm text-[#F5F3EE] placeholder-[#8D8A9B] focus:border-[#FF3D5A]"
               />
-            </div>
-            <div
-              role="group"
-              aria-label="Search filter"
-              className="inline-flex shrink-0 items-center rounded-xl border border-[#2F2F42] bg-[#0A0A0E] p-1"
-            >
-              {(['all', 'artist'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setSearchType(mode)}
-                  className={`cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold capitalize transition ${
-                    searchType === mode
-                      ? 'bg-[#FF3D5A] text-white'
-                      : 'text-[#A9A6B3] hover:text-[#F5F3EE]'
-                  }`}
-                >
-                  {mode === 'all' ? 'All' : 'Artist'}
-                </button>
-              ))}
             </div>
             <button
               type="submit"
@@ -237,21 +198,17 @@ export function HomePage() {
           {query.trim().length >= 2 && (
             <div className="mt-3 rounded-xl border border-[#242433] bg-[#0A0A0E] p-3">
               <div className="mb-2 flex items-center justify-between px-1 text-[11px] text-[#8D8A9B]">
-                <span>
-                  {searchType === 'artist'
-                    ? 'Releases by matching artists'
-                    : 'Matching songs & albums'}
-                </span>
+                <span>Matching songs, albums &amp; artists</span>
                 <span>Click any release to view</span>
               </div>
               {searching ? (
                 <div className="flex items-center gap-2 px-2 py-5 text-xs text-[#A9A6B3]">
                   <Loader2 size={14} className="animate-spin text-[#38E08D]" />
-                  Searching {searchType === 'artist' ? 'artists' : 'songs & albums'}...
+                  Searching songs, albums &amp; artists...
                 </div>
               ) : liveResults.length === 0 ? (
                 <p className="px-2 py-4 text-xs text-[#8D8A9B]">
-                  No {searchType === 'artist' ? 'artist releases' : 'songs or albums'} matched “{query}”.
+                  No songs, albums, or artists matched “{query}”.
                 </p>
               ) : (
                 <div className="stage-wall grid gap-2 sm:grid-cols-2 lg:grid-cols-4">

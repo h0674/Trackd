@@ -589,6 +589,7 @@ function scoreSearchCandidate(
   const rawLowerTitle = item.title.toLowerCase().trim();
   const rawLowerQuery = rawQuery.toLowerCase().trim();
   const artistLower = item.artist.toLowerCase().trim();
+  const primaryArtistLower = extractPrimaryArtist(item.artist).toLowerCase();
   const combined = `${titleNorm} ${artistLower}`;
   const queryWords = qNorm.split(/\s+/).filter((w) => w.length >= 2);
   const rawQueryWords = rawLowerQuery.split(/\s+/).filter((w) => w.length >= 2);
@@ -647,10 +648,13 @@ function scoreSearchCandidate(
     score += 40;
   }
 
-  if (artistLower === rawLowerQuery) {
-    score += 115;
-  } else if (artistLower.startsWith(rawLowerQuery)) {
-    score += 65;
+  if (artistLower === rawLowerQuery || primaryArtistLower === rawLowerQuery) {
+    score += 130;
+  } else if (
+    artistLower.startsWith(rawLowerQuery) ||
+    primaryArtistLower.startsWith(rawLowerQuery)
+  ) {
+    score += 85;
   }
 
   if (queryWords.length > 0 && queryWords.every((w) => combined.includes(w))) {
@@ -682,7 +686,12 @@ function scoreSearchCandidate(
     ) {
       score -= 35;
     }
-    if (tc >= 5 && titleNorm === qNorm) {
+    if (
+      tc >= 5 &&
+      (titleNorm === qNorm ||
+        artistLower === rawLowerQuery ||
+        primaryArtistLower === rawLowerQuery)
+    ) {
       score += 18;
     }
   }
@@ -697,6 +706,7 @@ async function searchItunes(
   searchType: SearchType = 'all'
 ): Promise<ExternalAlbumSearchItem[]> {
   const fetchLimit = Math.min(25, Math.max(limit * 2, 12));
+  const artistLimit = Math.min(10, Math.max(6, limit));
   const artistParam = searchType === 'artist' ? '&attribute=artistTerm' : '';
   const albumUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(
     query
@@ -705,10 +715,32 @@ async function searchItunes(
     query
   )}&country=${encodeURIComponent(country)}&entity=song${artistParam}&limit=${fetchLimit}`;
 
-  const [albumSettled, songSettled] = await Promise.allSettled([
-    fetch(albumUrl, { signal: AbortSignal.timeout(8000) }),
-    fetch(songUrl, { signal: AbortSignal.timeout(8000) }),
-  ]);
+  const artistAlbumPromise =
+    searchType === 'all'
+      ? fetch(
+          `https://itunes.apple.com/search?term=${encodeURIComponent(
+            query
+          )}&country=${encodeURIComponent(country)}&entity=album&attribute=artistTerm&limit=${artistLimit}`,
+          { signal: AbortSignal.timeout(8000) }
+        )
+      : Promise.resolve(null);
+  const artistSongPromise =
+    searchType === 'all'
+      ? fetch(
+          `https://itunes.apple.com/search?term=${encodeURIComponent(
+            query
+          )}&country=${encodeURIComponent(country)}&entity=song&attribute=artistTerm&limit=${artistLimit}`,
+          { signal: AbortSignal.timeout(8000) }
+        )
+      : Promise.resolve(null);
+
+  const [albumSettled, songSettled, artistAlbumSettled, artistSongSettled] =
+    await Promise.allSettled([
+      fetch(albumUrl, { signal: AbortSignal.timeout(8000) }),
+      fetch(songUrl, { signal: AbortSignal.timeout(8000) }),
+      artistAlbumPromise,
+      artistSongPromise,
+    ]);
 
   let albumResults: any[] = [];
   if (albumSettled.status === 'fulfilled' && albumSettled.value.ok) {
@@ -724,6 +756,24 @@ async function searchItunes(
   if (songSettled.status === 'fulfilled' && songSettled.value.ok) {
     const data = (await songSettled.value.json()) as { results?: any[] };
     songResults = data.results ?? [];
+  }
+
+  if (
+    artistAlbumSettled.status === 'fulfilled' &&
+    artistAlbumSettled.value &&
+    artistAlbumSettled.value.ok
+  ) {
+    const data = (await artistAlbumSettled.value.json()) as { results?: any[] };
+    albumResults = [...albumResults, ...(data.results ?? [])];
+  }
+
+  if (
+    artistSongSettled.status === 'fulfilled' &&
+    artistSongSettled.value &&
+    artistSongSettled.value.ok
+  ) {
+    const data = (await artistSongSettled.value.json()) as { results?: any[] };
+    songResults = [...songResults, ...(data.results ?? [])];
   }
 
   const lowerQuery = query.toLowerCase();
