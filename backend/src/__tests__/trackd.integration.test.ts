@@ -753,4 +753,85 @@ describe('Trackd Metadata-First Integration Suite', () => {
       artistSpy.mockRestore();
     }
   });
+
+  it('12. Personalizes Your Next Listen (/api/albums/discover/recommendations) from positive reviews via related artists and excludes low-rated music', async () => {
+    const recSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('api.deezer.com/search/artist') && url.includes('Miles')) {
+        return new Response(
+          JSON.stringify({ data: [{ id: 201, name: 'Miles Davis' }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('api.deezer.com/search/artist') && url.includes('Daft')) {
+        return new Response(
+          JSON.stringify({ data: [{ id: 202, name: 'Daft Punk' }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('api.deezer.com/artist/201/related')) {
+        return new Response(
+          JSON.stringify({ data: [{ id: 301, name: 'John Coltrane' }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('api.deezer.com/artist/202/related')) {
+        return new Response(
+          JSON.stringify({ data: [{ id: 302, name: 'Justice' }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('api.deezer.com/artist/301/top')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 7001,
+                title: 'Naima',
+                duration: 261,
+                artist: { name: 'John Coltrane' },
+                album: { cover_big: 'https://cdn.deezer.test/coltrane.jpg' },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('api.deezer.com/artist/302/top')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 7002,
+                title: 'D.A.N.C.E.',
+                duration: 242,
+                artist: { name: 'Justice' },
+                album: { cover_big: 'https://cdn.deezer.test/justice.jpg' },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('Not mocked', { status: 404 });
+    });
+
+    try {
+      const res = await request(app)
+        .get('/api/albums/discover/recommendations?refresh=true')
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body.personalized).toBe(true);
+      expect(res.body.basedOnArtists).toEqual(
+        expect.arrayContaining(['Miles Davis', 'Daft Punk'])
+      );
+      const artists = res.body.items.map((i: { artist: string }) => i.artist);
+      expect(artists).toContain('John Coltrane');
+      expect(artists).toContain('Justice');
+      expect(artists).not.toContain('Miles Davis');
+      expect(artists).not.toContain('Daft Punk');
+    } finally {
+      recSpy.mockRestore();
+    }
+  });
 });

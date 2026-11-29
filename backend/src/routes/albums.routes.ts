@@ -167,14 +167,20 @@ router.get('/discover/recommendations', optionalAuth, async (req, res) => {
   const artistCounts = new Map<string, number>();
 
   if (req.currentUser) {
-    const [reviews, diaryEntries] = await Promise.all([
+    const [reviews, diaryEntries, userLists] = await Promise.all([
       Review.find({ user: req.currentUser._id })
+        .sort({ updatedAt: -1 })
         .populate('album', 'title artist genres')
         .lean(),
       DiaryEntry.find({ user: req.currentUser._id })
         .sort({ createdAt: -1 })
         .limit(20)
         .populate('album', 'title artist genres')
+        .lean(),
+      AlbumList.find({ owner: req.currentUser._id })
+        .sort({ updatedAt: -1 })
+        .limit(10)
+        .populate('items.album', 'title artist genres')
         .lean(),
     ]);
 
@@ -188,12 +194,18 @@ router.get('/discover/recommendations', optionalAuth, async (req, res) => {
       if (alb.title && alb.artist) {
         excludeKeys.add(`${alb.title.toLowerCase()}::${alb.artist.toLowerCase()}`);
       }
-      const weight = r.rating >= 3.5 ? 2 : 1;
+      if (r.rating < 3) continue;
+
+      const baseWeight =
+        r.rating >= 4.5 ? 4 : r.rating >= 4 ? 3 : r.rating >= 3.5 ? 2 : 1;
+      const textBonus = (r.reviewText || '').trim().length > 0 ? 1 : 0;
+      const weight = baseWeight + textBonus;
+
       for (const g of alb.genres ?? []) {
         genreCounts.set(g, (genreCounts.get(g) ?? 0) + weight);
       }
-      if (r.rating >= 4 && alb.artist) {
-        artistCounts.set(alb.artist, (artistCounts.get(alb.artist) ?? 0) + 1);
+      if (alb.artist) {
+        artistCounts.set(alb.artist, (artistCounts.get(alb.artist) ?? 0) + weight);
       }
     }
 
@@ -207,6 +219,29 @@ router.get('/discover/recommendations', optionalAuth, async (req, res) => {
       for (const g of alb.genres ?? []) {
         genreCounts.set(g, (genreCounts.get(g) ?? 0) + 1);
       }
+      if (alb.artist) {
+        artistCounts.set(alb.artist, (artistCounts.get(alb.artist) ?? 0) + 1);
+      }
+    }
+
+    for (const lst of userLists) {
+      for (const item of lst.items ?? []) {
+        const alb = item.album as unknown as {
+          title?: string;
+          artist?: string;
+          genres?: string[];
+        } | null;
+        if (!alb) continue;
+        if (alb.title && alb.artist) {
+          excludeKeys.add(`${alb.title.toLowerCase()}::${alb.artist.toLowerCase()}`);
+        }
+        for (const g of alb.genres ?? []) {
+          genreCounts.set(g, (genreCounts.get(g) ?? 0) + 2);
+        }
+        if (alb.artist) {
+          artistCounts.set(alb.artist, (artistCounts.get(alb.artist) ?? 0) + 2);
+        }
+      }
     }
 
     if ((req.currentUser.topFourAlbums ?? []).length > 0) {
@@ -217,10 +252,10 @@ router.get('/discover/recommendations', optionalAuth, async (req, res) => {
       for (const alb of top4) {
         excludeKeys.add(`${alb.title.toLowerCase()}::${alb.artist.toLowerCase()}`);
         for (const g of alb.genres ?? []) {
-          genreCounts.set(g, (genreCounts.get(g) ?? 0) + 2);
+          genreCounts.set(g, (genreCounts.get(g) ?? 0) + 4);
         }
         if (alb.artist) {
-          artistCounts.set(alb.artist, (artistCounts.get(alb.artist) ?? 0) + 2);
+          artistCounts.set(alb.artist, (artistCounts.get(alb.artist) ?? 0) + 4);
         }
       }
     }
@@ -238,13 +273,13 @@ router.get('/discover/recommendations', optionalAuth, async (req, res) => {
       ? requestedGenre
       : '';
 
-  const personalized = !explicitGenre && sortedGenres.length > 0;
+  const personalized = !explicitGenre && (sortedArtists.length > 0 || sortedGenres.length > 0);
   const activeGenres = explicitGenre
     ? [explicitGenre]
     : sortedGenres.length > 0
     ? sortedGenres.slice(0, 3)
     : [];
-  const activeArtists = explicitGenre ? [] : sortedArtists.slice(0, 2);
+  const activeArtists = explicitGenre ? [] : sortedArtists.slice(0, 4);
 
   try {
     const result = await fetchGenreRecommendations(

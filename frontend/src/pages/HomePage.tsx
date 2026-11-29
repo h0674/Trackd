@@ -324,9 +324,13 @@ export function HomePage() {
               Your Next Listen
             </h2>
             <p className="mt-0.5 text-sm text-[#A9A6B3]">
-              {recs?.personalized
+              {recs?.personalized && recs.basedOnArtists.length > 0
+                ? `Based on your reviews & favorites like ${recs.basedOnArtists
+                    .slice(0, 3)
+                    .join(', ')}`
+                : recs?.personalized && recs.basedOnGenres.length > 0
                 ? `Picked for your taste in ${recs.basedOnGenres.join(', ')}`
-                : 'Fresh streaming releases queued up for your next spin'}
+                : 'Rate or review songs to personalize — showing popular releases for now'}
             </p>
           </div>
 
