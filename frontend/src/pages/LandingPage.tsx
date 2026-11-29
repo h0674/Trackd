@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, Disc3, Loader2 } from 'lucide-react';
+import { Disc3, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -71,7 +70,7 @@ export function LandingPage() {
       }}
     >
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:py-16">
-        {/* Left Editorial Hero + Live Chart Strip */}
+        {/* Left Editorial Hero + Live Chart Preview */}
         <div className="space-y-8 lg:col-span-7">
           <div>
             <p className="font-mono-num text-xs font-semibold uppercase tracking-[0.2em] text-[#38E08D]">
@@ -87,18 +86,15 @@ export function LandingPage() {
             </p>
           </div>
 
-          {/* Live Trending Global Top 5 Cover Strip */}
+          {/* Live Trending Global Top 5 Showcase */}
           <div>
             <div className="mb-3 flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-[#8D8A9B]">
                 Live on Global Top 50
               </span>
-              <Link
-                to="/charts"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#FF3D5A] hover:underline"
-              >
-                Full Chart <ArrowRight size={12} />
-              </Link>
+              <span className="text-xs text-[#8D8A9B]">
+                Sign in to rate &amp; explore
+              </span>
             </div>
 
             {loadingTrending ? (
@@ -113,10 +109,9 @@ export function LandingPage() {
             ) : trending.length > 0 ? (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 {trending.map((song) => (
-                  <Link
+                  <div
                     key={song.trackId}
-                    to="/charts"
-                    className="stage-tile group flex flex-col overflow-hidden rounded-xl border border-[#242433] bg-[#14141C]"
+                    className="flex flex-col overflow-hidden rounded-xl border border-[#242433] bg-[#14141C]"
                   >
                     <div className="relative aspect-square overflow-hidden bg-[#0A0A0E]">
                       {song.coverImageUrl ? (
@@ -136,20 +131,20 @@ export function LandingPage() {
                       </span>
                     </div>
                     <div className="p-2.5">
-                      <p className="font-display line-clamp-1 text-xs font-bold text-[#F5F3EE] group-hover:text-[#FF3D5A]">
+                      <p className="font-display line-clamp-1 text-xs font-bold text-[#F5F3EE]">
                         {song.title}
                       </p>
                       <p className="line-clamp-1 text-[11px] text-[#A9A6B3]">
                         {song.artist}
                       </p>
                     </div>
-                  </Link>
+                  </div>
                 ))}
               </div>
             ) : null}
           </div>
 
-          {/* Crisp Capabilities List */}
+          {/* Feature Highlights */}
           <div className="grid gap-4 border-t border-[#242433] pt-6 sm:grid-cols-3">
             <div>
               <h2 className="font-display text-sm font-bold text-[#F5F3EE]">
@@ -175,27 +170,6 @@ export function LandingPage() {
                 Add any release to ranked lists from anywhere, pin your Top 4, and compare taste with friends.
               </p>
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
-            <Link
-              to="/explore"
-              className="inline-flex items-center gap-1 text-[#38E08D] hover:underline"
-            >
-              Browse Explore Genres <ArrowRight size={13} />
-            </Link>
-            <Link
-              to="/charts"
-              className="inline-flex items-center gap-1 text-[#A9A6B3] hover:text-[#F5F3EE]"
-            >
-              View Global Top 50 <ArrowRight size={13} />
-            </Link>
-            <Link
-              to="/lists"
-              className="inline-flex items-center gap-1 text-[#A9A6B3] hover:text-[#F5F3EE]"
-            >
-              Explore Community Lists <ArrowRight size={13} />
-            </Link>
           </div>
         </div>
 

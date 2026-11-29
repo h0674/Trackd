@@ -46,30 +46,32 @@ export function Navbar() {
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-4 xl:gap-5 lg:flex">
-            <NavLink to="/" end className={navLinkClass}>
-              {user ? 'Discover' : 'Home'}
-            </NavLink>
-            <NavLink to="/explore" className={navLinkClass}>
-              Explore
-            </NavLink>
-            <NavLink to="/albums" className={navLinkClass}>
-              Catalog
-            </NavLink>
-            <NavLink to="/charts" className={navLinkClass}>
-              Charts
-            </NavLink>
-            <NavLink to="/lists" className={navLinkClass}>
-              Lists
-            </NavLink>
-            <NavLink to="/community" className={navLinkClass}>
-              Community
-            </NavLink>
-          </nav>
+          {user && (
+            <nav className="hidden items-center gap-4 xl:gap-5 lg:flex">
+              <NavLink to="/" end className={navLinkClass}>
+                Discover
+              </NavLink>
+              <NavLink to="/explore" className={navLinkClass}>
+                Explore
+              </NavLink>
+              <NavLink to="/albums" className={navLinkClass}>
+                Catalog
+              </NavLink>
+              <NavLink to="/charts" className={navLinkClass}>
+                Charts
+              </NavLink>
+              <NavLink to="/lists" className={navLinkClass}>
+                Lists
+              </NavLink>
+              <NavLink to="/community" className={navLinkClass}>
+                Community
+              </NavLink>
+            </nav>
+          )}
         </div>
 
         <div className="flex items-center gap-2.5">
-          {!isHomeRoute && (
+          {user && !isHomeRoute && (
             <form onSubmit={handleSearch} className="hidden md:block">
               <div className="relative">
                 <Search
@@ -116,6 +118,15 @@ export function Navbar() {
               >
                 <LogOut size={15} />
               </button>
+
+              <button
+                type="button"
+                onClick={() => setMobileOpen((v) => !v)}
+                className="inline-flex cursor-pointer rounded-lg border border-[#242433] p-1.5 text-[#A9A6B3] lg:hidden"
+                aria-label="Toggle menu"
+              >
+                {mobileOpen ? <X size={18} /> : <Menu size={18} />}
+              </button>
             </>
           ) : (
             <div className="flex items-center gap-2">
@@ -128,25 +139,16 @@ export function Navbar() {
               </Link>
               <Link
                 to="/register"
-                className="hidden whitespace-nowrap rounded-full bg-[#FF3D5A] px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-[#FF556E] sm:inline-flex"
+                className="inline-flex whitespace-nowrap rounded-full bg-[#FF3D5A] px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-[#FF556E]"
               >
                 Sign up
               </Link>
             </div>
           )}
-
-          <button
-            type="button"
-            onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex cursor-pointer rounded-lg border border-[#242433] p-1.5 text-[#A9A6B3] lg:hidden"
-            aria-label="Toggle menu"
-          >
-            {mobileOpen ? <X size={18} /> : <Menu size={18} />}
-          </button>
         </div>
       </div>
 
-      {mobileOpen && (
+      {user && mobileOpen && (
         <div className="border-t border-[#242433] bg-[#14141C] px-4 py-3 lg:hidden">
           {!isHomeRoute && (
             <form onSubmit={handleSearch} className="mb-3">
@@ -161,7 +163,7 @@ export function Navbar() {
           )}
           <div className="grid grid-cols-2 gap-2.5 text-sm">
             <Link to="/" onClick={() => setMobileOpen(false)} className="text-[#F5F3EE]">
-              {user ? 'Discover' : 'Home'}
+              Discover
             </Link>
             <Link to="/explore" onClick={() => setMobileOpen(false)} className="text-[#F5F3EE]">
               Explore
@@ -178,19 +180,17 @@ export function Navbar() {
             <Link to="/community" onClick={() => setMobileOpen(false)} className="text-[#F5F3EE]">
               Community
             </Link>
-            {user && (
-              <button
-                type="button"
-                onClick={async () => {
-                  setMobileOpen(false);
-                  await logout();
-                  navigate('/');
-                }}
-                className="text-left text-[#FF3D5A]"
-              >
-                Sign out
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={async () => {
+                setMobileOpen(false);
+                await logout();
+                navigate('/');
+              }}
+              className="text-left text-[#FF3D5A]"
+            >
+              Sign out
+            </button>
           </div>
         </div>
       )}

@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AddToListProvider } from './context/AddToListContext';
@@ -32,6 +32,24 @@ function RootRoute() {
   return user ? <HomePage /> : <LandingPage />;
 }
 
+function RequireAuth({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+        <div className="h-80 animate-pulse rounded-2xl border border-[#242433] bg-[#14141C]" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+}
+
 function AppShell() {
   return (
     <div className="flex min-h-screen flex-col bg-[#0A0A0E] text-[#F5F3EE]">
@@ -39,15 +57,78 @@ function AppShell() {
       <main className="flex-1">
         <Routes>
           <Route path="/" element={<RootRoute />} />
-          <Route path="/albums" element={<AlbumsPage />} />
-          <Route path="/albums/:slug" element={<AlbumDetailPage />} />
-          <Route path="/charts" element={<ChartsPage />} />
-          <Route path="/explore" element={<ExplorePage />} />
-          <Route path="/u/:username" element={<ProfilePage />} />
-          <Route path="/lists" element={<ListsPage />} />
-          <Route path="/lists/new" element={<ListEditorPage />} />
-          <Route path="/lists/:slug" element={<ListDetailPage />} />
-          <Route path="/community" element={<CommunityPage />} />
+          <Route
+            path="/albums"
+            element={
+              <RequireAuth>
+                <AlbumsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/albums/:slug"
+            element={
+              <RequireAuth>
+                <AlbumDetailPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/charts"
+            element={
+              <RequireAuth>
+                <ChartsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/explore"
+            element={
+              <RequireAuth>
+                <ExplorePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/u/:username"
+            element={
+              <RequireAuth>
+                <ProfilePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/lists"
+            element={
+              <RequireAuth>
+                <ListsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/lists/new"
+            element={
+              <RequireAuth>
+                <ListEditorPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/lists/:slug"
+            element={
+              <RequireAuth>
+                <ListDetailPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/community"
+            element={
+              <RequireAuth>
+                <CommunityPage />
+              </RequireAuth>
+            }
+          />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
         </Routes>
