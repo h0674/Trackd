@@ -279,7 +279,9 @@ router.get('/discover/recommendations', optionalAuth, async (req, res) => {
   }
 });
 
-router.get('/spotlight/home', async (_req, res) => {
+router.get('/spotlight/home', optionalAuth, async (req, res) => {
+  const followingIds = req.currentUser?.following ?? [];
+
   const [
     topRated,
     recentReviews,
@@ -292,12 +294,17 @@ router.get('/spotlight/home', async (_req, res) => {
       .sort({ 'stats.overallAvgStars': -1, 'stats.totalRatings': -1 })
       .limit(6)
       .lean(),
-    Review.find({ reviewText: { $ne: '' } })
-      .sort({ createdAt: -1 })
-      .limit(8)
-      .populate('user', 'username displayName role avatarColor')
-      .populate('album', 'slug title artist releaseYear coverArt coverImageUrl')
-      .lean(),
+    followingIds.length > 0
+      ? Review.find({
+          reviewText: { $ne: '' },
+          user: { $in: followingIds },
+        })
+          .sort({ createdAt: -1 })
+          .limit(8)
+          .populate('user', 'username displayName role avatarColor')
+          .populate('album', 'slug title artist releaseYear coverArt coverImageUrl')
+          .lean()
+      : Promise.resolve([]),
     AlbumList.find()
       .sort({ likesCount: -1, createdAt: -1 })
       .limit(4)

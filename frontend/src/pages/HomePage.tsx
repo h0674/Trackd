@@ -64,7 +64,7 @@ export function HomePage() {
     apiFetch<HomeSpotlightResponse>('/api/albums/spotlight/home')
       .then(setData)
       .finally(() => setLoading(false));
-  }, []);
+  }, [user?._id]);
 
   const loadNextListen = useCallback(async (offset = 0, isRefresh = false) => {
     if (isRefresh) setRecsRefreshing(true);
@@ -477,18 +477,21 @@ export function HomePage() {
       )}
 
       {/* Activity + Lists */}
-      {data && (data.recentReviews.length > 0 || data.featuredLists.length > 0) && (
+      {data && (
         <section className="grid gap-8 lg:grid-cols-12">
-          {data.recentReviews.length > 0 && (
-            <div className="lg:col-span-7">
-              <div className="mb-4 flex items-end justify-between border-b border-[#242433] pb-2.5">
+          <div className={data.featuredLists.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'}>
+            <div className="mb-4 flex items-end justify-between border-b border-[#242433] pb-2.5">
+              <div>
                 <h2 className="font-display text-xl font-bold text-[#F5F3EE]">
                   Recent Reviews
                 </h2>
-                <Link to="/community" className="text-xs font-semibold text-[#FF3D5A] hover:underline">
-                  Community &amp; Taste-Match
-                </Link>
+                <p className="text-xs text-[#8D8A9B]">From people you follow</p>
               </div>
+              <Link to="/community" className="text-xs font-semibold text-[#FF3D5A] hover:underline">
+                Community &amp; Taste-Match
+              </Link>
+            </div>
+            {data.recentReviews.length > 0 ? (
               <div className="space-y-3">
                 {data.recentReviews.slice(0, 6).map((rev) => (
                   <div
@@ -537,8 +540,18 @@ export function HomePage() {
                   </div>
                 ))}
               </div>
-            </div>
-          )}
+            ) : (
+              <div className="rounded-xl border border-[#242433] bg-[#14141C] p-6 text-sm text-[#A9A6B3]">
+                <p>No recent reviews from people you follow yet.</p>
+                <Link
+                  to="/community"
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#FF3D5A] hover:underline"
+                >
+                  Find people to follow <ArrowRight size={13} />
+                </Link>
+              </div>
+            )}
+          </div>
 
           {data.featuredLists.length > 0 && (
             <div className="lg:col-span-5">

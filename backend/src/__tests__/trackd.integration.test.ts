@@ -664,4 +664,23 @@ describe('Trackd Metadata-First Integration Suite', () => {
       relatedSpy.mockRestore();
     }
   });
+
+  it('10. Scopes Discover Recent Reviews (/api/albums/spotlight/home) strictly to followed users', async () => {
+    const guestSpot = await request(app).get('/api/albums/spotlight/home');
+    expect(guestSpot.status).toBe(200);
+    expect(guestSpot.body.recentReviews).toHaveLength(0);
+
+    const peerSpot = await request(app)
+      .get('/api/albums/spotlight/home')
+      .set('Authorization', `Bearer ${secondUserToken}`);
+    expect(peerSpot.status).toBe(200);
+    expect(peerSpot.body.recentReviews).toHaveLength(0);
+
+    const followerSpot = await request(app)
+      .get('/api/albums/spotlight/home')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(followerSpot.status).toBe(200);
+    expect(followerSpot.body.recentReviews).toHaveLength(1);
+    expect(followerSpot.body.recentReviews[0].user.username).toBe('alex_crates');
+  });
 });
