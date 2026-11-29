@@ -91,7 +91,9 @@ export function ListsPage() {
                   by <strong className="text-[#F5F3EE]">{list.owner.displayName}</strong>
                 </span>
                 <div className="font-mono-num flex items-center gap-3">
-                  <span>{list.items.length} albums</span>
+                  <span>
+                    {list.items.length} {list.items.length === 1 ? 'item' : 'items'}
+                  </span>
                   <span className="inline-flex items-center gap-1 text-[#FF3D5A]">
                     <Heart size={12} fill="#FF3D5A" /> {list.likesCount}
                   </span>

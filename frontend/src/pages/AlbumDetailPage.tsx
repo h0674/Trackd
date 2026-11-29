@@ -12,7 +12,6 @@ import {
   BookmarkPlus,
   Check,
   Clock,
-  Disc3,
   Heart,
   Loader2,
   Pin,
@@ -48,11 +47,7 @@ function parseDurationSeconds(dur: string): number {
   return 180;
 }
 
-export function AlbumDetailPage({
-  onLogAlbum,
-}: {
-  onLogAlbum: (album: AlbumSummary) => void;
-}) {
+export function AlbumDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const { user, refreshUser } = useAuth();
   const { openAddToList } = useAddToList();
@@ -317,20 +312,6 @@ export function AlbumDetailPage({
                   <>
                     <button
                       type="button"
-                      onClick={() => onLogAlbum(album)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#38E08D] px-4 py-2 text-sm font-bold text-[#0A0A0E] hover:bg-[#49EB9B]"
-                    >
-                      <Disc3 size={15} />
-                      Log to Diary
-                      {viewerState && viewerState.diaryLogCount > 0 && (
-                        <span className="font-mono-num rounded-full bg-[#0A0A0E]/20 px-1.5 py-0.2 text-xs">
-                          {viewerState.diaryLogCount}×
-                        </span>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
                       onClick={handlePinToTopFour}
                       className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium ${
                         viewerState?.inTopFour
@@ -585,9 +566,7 @@ export function AlbumDetailPage({
             ) : (
               <div className="space-y-3">
                 {reviews.map((rev) => {
-                  const canDelete =
-                    user &&
-                    (user._id === rev.user._id || user.role === 'moderator');
+                  const canDelete = Boolean(user && user._id === rev.user._id);
                   return (
                     <article
                       key={rev._id}

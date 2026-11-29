@@ -11,7 +11,6 @@ import { computeTasteMatch, getKindredListeners } from '../services/tasteMatch.s
 const router = Router();
 
 const directoryQuerySchema = z.object({
-  role: z.enum(['all', 'user', 'moderator']).default('all'),
   q: z.string().trim().optional(),
   limit: z.coerce.number().int().min(1).max(60).default(30),
 });
@@ -28,9 +27,6 @@ router.get('/', async (req, res) => {
   }
 
   const filter: Record<string, unknown> = {};
-  if (parsed.data.role !== 'all') {
-    filter.role = parsed.data.role;
-  }
   if (parsed.data.q && parsed.data.q.length > 0) {
     const safeRegex = new RegExp(
       parsed.data.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
@@ -47,7 +43,7 @@ router.get('/', async (req, res) => {
       'username displayName bio role avatarColor topFourAlbums followers following createdAt'
     )
     .populate('topFourAlbums', 'slug title artist releaseYear coverArt coverImageUrl')
-    .sort({ role: 1, createdAt: 1 })
+    .sort({ createdAt: -1 })
     .limit(parsed.data.limit)
     .lean();
 

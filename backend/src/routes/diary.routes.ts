@@ -204,10 +204,7 @@ router.delete('/:id', requireAuth, async (req, res) => {
     res.status(404).json({ error: 'Diary entry not found' });
     return;
   }
-  if (
-    entry.user.toString() !== req.currentUser!._id.toString() &&
-    req.currentUser!.role !== 'moderator'
-  ) {
+  if (entry.user.toString() !== req.currentUser!._id.toString()) {
     res.status(403).json({ error: 'Cannot delete another user’s diary entry' });
     return;
   }

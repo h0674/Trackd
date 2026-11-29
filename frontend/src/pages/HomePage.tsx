@@ -44,7 +44,7 @@ interface RecommendationsResponse {
   nextOffset: number;
 }
 
-export function HomePage({ onLogAlbum }: { onLogAlbum: (album?: AlbumSummary) => void }) {
+export function HomePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [data, setData] = useState<HomeSpotlightResponse | null>(null);
@@ -161,13 +161,12 @@ export function HomePage({ onLogAlbum }: { onLogAlbum: (album?: AlbumSummary) =>
               Discover, rate, and track every song &amp; album.
             </h1>
             <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[#A9A6B3] sm:text-base">
-              Search any song or album to read user reviews, log your listening diary, and build your personal catalog.
+              Search any song or album to read user reviews, curate ranked lists, and build your personal catalog.
             </p>
           </div>
           {data && (
             <div className="font-mono-num shrink-0 text-xs text-[#8D8A9B]">
-              {data.counts.totalAlbums} Releases · {data.counts.totalReviews} Ratings ·{' '}
-              {data.counts.totalDiaryEntries} Spins
+              {data.counts.totalAlbums} Releases · {data.counts.totalReviews} Ratings
             </div>
           )}
         </div>
@@ -446,13 +445,6 @@ export function HomePage({ onLogAlbum }: { onLogAlbum: (album?: AlbumSummary) =>
                   >
                     Read Reviews <ArrowRight size={15} />
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => onLogAlbum(hero)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#2F2F42] bg-[#0A0A0E] px-4 py-2.5 text-sm font-medium text-[#F5F3EE] hover:border-[#38E08D]"
-                  >
-                    <Disc3 size={15} className="text-[#38E08D]" /> Log Listen
-                  </button>
                   <ItemOptionsMenu target={{ type: 'album', album: hero }} />
                 </div>
               </div>

@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Disc3 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 
 export function RegisterPage() {
-  const { register } = useAuth();
+  const { user, register } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -13,13 +13,17 @@ export function RegisterPage() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  if (user) {
+    return <Navigate to="/" replace />;
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const user = await register({ username, displayName, email, password });
-      toast.success(`Welcome to Trackd, ${user.displayName}!`);
-      navigate(`/u/${user.username}`);
+      const created = await register({ username, displayName, email, password });
+      toast.success(`Welcome to Trackd, ${created.displayName}!`);
+      navigate('/');
     } catch (err: any) {
       toast.error(err.message || 'Registration failed');
     } finally {
@@ -37,7 +41,7 @@ export function RegisterPage() {
           </h1>
         </div>
         <p className="mt-1 text-sm text-[#A9A6B3]">
-          Build your Top 4 shelf, log your listening diary, and discover kindred ears.
+          Rate songs &amp; albums out of 5, build your Top 4 shelf, curate lists, and find your Taste-Match.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
@@ -52,7 +56,7 @@ export function RegisterPage() {
               maxLength={24}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="crate_digger_99"
+              placeholder="your_handle"
               className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
             />
           </div>

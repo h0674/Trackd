@@ -23,7 +23,6 @@ import { useAuth } from '../context/AuthContext';
 import type {
   AlbumListDoc,
   AlbumSummary,
-  DiaryItem,
   ExternalAlbumSearchItem,
   ReviewItem,
   TasteMatchResult,
@@ -53,8 +52,7 @@ export function ProfilePage() {
   const { user: currentUser, refreshUser } = useAuth();
 
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
-  const [diary, setDiary] = useState<DiaryItem[]>([]);
-  const [tab, setTab] = useState<'reviews' | 'diary' | 'lists'>('reviews');
+  const [tab, setTab] = useState<'reviews' | 'lists'>('reviews');
   const [loading, setLoading] = useState(true);
 
   const [compareUser, setCompareUser] = useState<string>('');
@@ -77,15 +75,11 @@ export function ProfilePage() {
     if (!username) return;
     setLoading(true);
     try {
-      const [prof, diaryRes, usersRes] = await Promise.all([
+      const [prof, usersRes] = await Promise.all([
         apiFetch<ProfileResponse>(`/api/users/${username}`),
-        apiFetch<{ items: DiaryItem[] }>(
-          `/api/diary?username=${encodeURIComponent(username)}&limit=30`
-        ),
         apiFetch<{ items: UserSummary[] }>('/api/users?limit=20'),
       ]);
       setProfile(prof);
-      setDiary(diaryRes.items);
       setTop4Draft(prof.user.topFourAlbums ?? []);
       setDirectoryUsers(
         usersRes.items.filter(
@@ -236,11 +230,6 @@ export function ProfilePage() {
                 <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#F5F3EE] sm:text-3xl">
                   {profileUser.displayName}
                 </h1>
-                {profileUser.role === 'moderator' && (
-                  <span className="rounded-full border border-[#38E08D]/40 bg-[#38E08D]/15 px-2.5 py-0.5 text-xs font-semibold text-[#38E08D]">
-                    Catalog Moderator
-                  </span>
-                )}
               </div>
               <p className="font-mono-num mt-0.5 text-xs text-[#8D8A9B]">
                 @{profileUser.username} · {profileUser.followersCount ?? 0} followers ·{' '}
@@ -286,9 +275,9 @@ export function ProfilePage() {
               <div className="h-7 w-px bg-[#242433]" />
               <div>
                 <div className="font-mono-num text-lg font-bold text-[#38E08D]">
-                  {insights.totalDiaryLogs}
+                  {lists.length}
                 </div>
-                <div className="text-[11px] text-[#8D8A9B]">Diary</div>
+                <div className="text-[11px] text-[#8D8A9B]">Lists</div>
               </div>
               <div className="h-7 w-px bg-[#242433]" />
               <div>
@@ -528,13 +517,12 @@ export function ProfilePage() {
         </div>
       </section>
 
-      {/* Reviews / Diary / Lists Tabs */}
+      {/* Reviews / Lists Tabs */}
       <section>
         <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-[#242433] pb-3">
           {(
             [
               { key: 'reviews', label: `Ratings & Reviews (${recentReviews.length})` },
-              { key: 'diary', label: `Listening Diary (${diary.length})` },
               { key: 'lists', label: `Curated Lists (${lists.length})` },
             ] as const
           ).map((t) => (
@@ -592,55 +580,6 @@ export function ProfilePage() {
                     )}
                   </div>
                 </Link>
-              ))}
-            </div>
-          )
-        )}
-
-        {tab === 'diary' && (
-          diary.length === 0 ? (
-            <div className="rounded-xl border border-[#242433] bg-[#14141C] p-8 text-center text-sm text-[#8D8A9B]">
-              No diary spins logged yet.
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {diary.map((entry) => (
-                <div
-                  key={entry._id}
-                  className="flex items-center justify-between rounded-xl border border-[#242433] bg-[#14141C] px-4 py-3"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="font-mono-num w-24 shrink-0 text-xs text-[#8D8A9B]">
-                      {new Date(entry.listenedOn).toLocaleDateString()}
-                    </span>
-                    <Link to={`/albums/${entry.album.slug}`} className="shrink-0">
-                      <AlbumArtwork
-                        title={entry.album.title}
-                        artist={entry.album.artist}
-                        releaseYear={entry.album.releaseYear}
-                        coverArt={entry.album.coverArt}
-                        coverImageUrl={entry.album.coverImageUrl}
-                        compact
-                        className="h-10 w-10"
-                      />
-                    </Link>
-                    <div className="min-w-0">
-                      <Link
-                        to={`/albums/${entry.album.slug}`}
-                        className="font-display block truncate text-sm font-bold text-[#F5F3EE] hover:text-[#FF3D5A]"
-                      >
-                        {entry.album.title}
-                      </Link>
-                      <p className="truncate text-xs text-[#A9A6B3]">
-                        {entry.album.artist} · {entry.format}
-                        {entry.isRelisten ? ' · Relisten' : ''}
-                      </p>
-                    </div>
-                  </div>
-                  {entry.rating && (
-                    <HalfStarRating value={entry.rating} readOnly size="sm" />
-                  )}
-                </div>
               ))}
             </div>
           )

@@ -13,7 +13,6 @@ import listsRoutes from './routes/lists.routes.js';
 import chartsRoutes from './routes/charts.routes.js';
 import usersRoutes from './routes/users.routes.js';
 import submissionsRoutes from './routes/submissions.routes.js';
-import moderationRoutes from './routes/moderation.routes.js';
 import metadataRoutes from './routes/metadata.routes.js';
 
 export function createApp() {
@@ -69,7 +68,6 @@ export function createApp() {
   app.use('/api/charts', chartsRoutes);
   app.use('/api/users', usersRoutes);
   app.use('/api/submissions', submissionsRoutes);
-  app.use('/api/moderation', moderationRoutes);
   app.use('/api/metadata', metadataRoutes);
 
   app.use((_req, res) => {

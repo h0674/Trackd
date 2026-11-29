@@ -114,8 +114,7 @@ router.delete('/reviews/:id', requireAuth, async (req, res) => {
   }
 
   const isOwner = review.user.toString() === req.currentUser!._id.toString();
-  const isModerator = req.currentUser!.role === 'moderator';
-  if (!isOwner && !isModerator) {
+  if (!isOwner) {
     res.status(403).json({ error: 'Cannot delete another user’s review' });
     return;
   }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Search, Users } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import type { UserSummary } from '../types';
@@ -16,15 +17,31 @@ export function CommunityPage() {
   const { user } = useAuth();
   const [users, setUsers] = useState<UserSummary[]>([]);
   const [kindred, setKindred] = useState<KindredItem[]>([]);
-  const [roleFilter, setRoleFilter] = useState<'all' | 'user' | 'moderator'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
-    apiFetch<{ items: UserSummary[] }>(`/api/users?role=${roleFilter}&limit=40`)
-      .then((res) => setUsers(res.items))
-      .finally(() => setLoading(false));
-  }, [roleFilter]);
+    const timer = setTimeout(() => {
+      const qParam = searchQuery.trim()
+        ? `&q=${encodeURIComponent(searchQuery.trim())}`
+        : '';
+      apiFetch<{ items: UserSummary[] }>(`/api/users?limit=40${qParam}`, {
+        signal: controller.signal,
+      })
+        .then((res) => setUsers(res.items))
+        .catch(() => {
+          // ignore abort
+        })
+        .finally(() => setLoading(false));
+    }, 200);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery]);
 
   useEffect(() => {
     if (!user) {
@@ -48,27 +65,18 @@ export function CommunityPage() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-full border border-[#242433] bg-[#14141C] p-1 text-xs">
-          {(
-            [
-              { key: 'all', label: 'All Members' },
-              { key: 'user', label: 'Listeners' },
-              { key: 'moderator', label: 'Moderators' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setRoleFilter(tab.key)}
-              className={`cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 font-medium transition ${
-                roleFilter === tab.key
-                  ? 'bg-[#FF3D5A] font-bold text-[#0A0A0E]'
-                  : 'text-[#A9A6B3] hover:text-[#F5F3EE]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="relative w-full sm:w-72">
+          <Search
+            size={14}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8D8A9B]"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Find listeners by name..."
+            className="w-full rounded-full border border-[#242433] bg-[#14141C] py-2 pl-9 pr-4 text-sm text-[#F5F3EE] placeholder-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
+          />
         </div>
       </div>
 
@@ -80,7 +88,7 @@ export function CommunityPage() {
               Your Kindred Listeners
             </h2>
             <span className="text-xs text-[#A9A6B3]">
-              Computed via MongoDB Taste-Match pipeline
+              Computed via Taste-Match compatibility
             </span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -118,6 +126,28 @@ export function CommunityPage() {
             />
           ))}
         </div>
+      ) : users.length === 0 ? (
+        <div className="rounded-2xl border border-[#242433] bg-[#14141C] p-12 text-center">
+          <Users size={30} className="mx-auto text-[#38E08D]" />
+          <h2 className="font-display mt-3 text-lg font-bold text-[#F5F3EE]">
+            {searchQuery.trim()
+              ? `No listeners matched "${searchQuery.trim()}"`
+              : 'Be one of the first listeners on Trackd'}
+          </h2>
+          <p className="mt-1 text-sm text-[#A9A6B3]">
+            {user
+              ? 'Invite friends to create an account so you can follow each other and compare Taste-Match %.'
+              : 'Create a free account to build your profile, Top 4 shelf, and compare Taste-Match %.'}
+          </p>
+          {!user && (
+            <Link
+              to="/register"
+              className="mt-5 inline-block rounded-full bg-[#38E08D] px-5 py-2 text-sm font-bold text-[#0A0A0E] hover:bg-[#49EB9B]"
+            >
+              Create Account
+            </Link>
+          )}
+        </div>
       ) : (
         <div className="stage-wall grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {users.map((member) => (
@@ -144,12 +174,6 @@ export function CommunityPage() {
                       </p>
                     </div>
                   </div>
-
-                  {member.role === 'moderator' && (
-                    <span className="shrink-0 rounded-full bg-[#38E08D]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#38E08D]">
-                      Moderator
-                    </span>
-                  )}
                 </div>
 
                 {member.bio && (

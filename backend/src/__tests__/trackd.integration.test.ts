@@ -3,8 +3,7 @@ import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
 import { createApp } from '../app.js';
-import { seedDemoUsers } from '../seed/seed.js';
-import { Album } from '../models/Album.js';
+import { seedDatabase } from '../seed/seed.js';
 import {
   clearGlobalTop50Cache,
   clearSpotifyTokenCache,
@@ -15,7 +14,6 @@ const app = createApp();
 
 let userToken = '';
 let secondUserToken = '';
-let modToken = '';
 
 let importedRamSlug = '';
 let importedRamId = '';
@@ -26,7 +24,7 @@ beforeAll(async () => {
   process.env.NODE_ENV = 'test';
   mongod = await MongoMemoryServer.create();
   await mongoose.connect(mongod.getUri('trackd_test'));
-  await seedDemoUsers(true);
+  await seedDatabase(true);
   clearGlobalTop50Cache();
 }, 60_000);
 
@@ -38,7 +36,7 @@ afterAll(async () => {
 });
 
 describe('Trackd Metadata-First Integration Suite', () => {
-  it('1. Bootstraps cleanly with 0 hardcoded albums and 3 user/moderator accounts', async () => {
+  it('1. Bootstraps cleanly with 0 hardcoded albums and 0 hardcoded profiles', async () => {
     const albumsRes = await request(app).get('/api/albums');
     expect(albumsRes.status).toBe(200);
     expect(albumsRes.body.total).toBe(0);
@@ -46,46 +44,59 @@ describe('Trackd Metadata-First Integration Suite', () => {
 
     const usersRes = await request(app).get('/api/users');
     expect(usersRes.status).toBe(200);
-    expect(usersRes.body.items).toHaveLength(3);
+    expect(usersRes.body.items).toHaveLength(0);
   });
 
-  it('2. Authenticates Listener, Peer Listener, Moderator and enforces RBAC on /api/moderation', async () => {
-    const loginUser = await request(app)
+  it('2. Registers real users, authenticates by username/email, and removes /api/moderation', async () => {
+    const regUser = await request(app).post('/api/auth/register').send({
+      username: 'maya_vinyl',
+      displayName: 'Maya Chen',
+      email: 'maya@example.com',
+      password: 'Password123!',
+    });
+    expect(regUser.status).toBe(201);
+    expect(regUser.body.user.role).toBe('user');
+    userToken = regUser.body.token;
+
+    const dupReg = await request(app).post('/api/auth/register').send({
+      username: 'maya_vinyl',
+      displayName: 'Maya Duplicate',
+      email: 'maya2@example.com',
+      password: 'Password123!',
+    });
+    expect(dupReg.status).toBe(409);
+
+    const regPeer = await request(app).post('/api/auth/register').send({
+      username: 'alex_crates',
+      displayName: 'Alex Rivera',
+      email: 'alex@example.com',
+      password: 'Password123!',
+    });
+    expect(regPeer.status).toBe(201);
+    secondUserToken = regPeer.body.token;
+
+    const loginByUsername = await request(app)
       .post('/api/auth/login')
       .send({ identifier: 'maya_vinyl', password: 'Password123!' });
-    expect(loginUser.status).toBe(200);
-    expect(loginUser.body.user.role).toBe('user');
-    userToken = loginUser.body.token;
+    expect(loginByUsername.status).toBe(200);
+    expect(loginByUsername.body.user.username).toBe('maya_vinyl');
 
-    const loginPeer = await request(app)
+    const loginByEmail = await request(app)
       .post('/api/auth/login')
-      .send({ identifier: 'alex_crates', password: 'Password123!' });
-    expect(loginPeer.status).toBe(200);
-    expect(loginPeer.body.user.role).toBe('user');
-    secondUserToken = loginPeer.body.token;
+      .send({ identifier: 'alex@example.com', password: 'Password123!' });
+    expect(loginByEmail.status).toBe(200);
+    expect(loginByEmail.body.user.username).toBe('alex_crates');
 
-    const loginMod = await request(app)
-      .post('/api/auth/login')
-      .send({ identifier: 'admin', password: 'Password123!' });
-    expect(loginMod.status).toBe(200);
-    expect(loginMod.body.user.role).toBe('moderator');
-    modToken = loginMod.body.token;
+    const meRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.user.username).toBe('maya_vinyl');
 
-    const userModAttempt = await request(app)
+    const modRes = await request(app)
       .get('/api/moderation/queue')
       .set('Authorization', `Bearer ${userToken}`);
-    expect(userModAttempt.status).toBe(403);
-
-    const peerModAttempt = await request(app)
-      .get('/api/moderation/queue')
-      .set('Authorization', `Bearer ${secondUserToken}`);
-    expect(peerModAttempt.status).toBe(403);
-
-    const modQueue = await request(app)
-      .get('/api/moderation/queue?status=pending')
-      .set('Authorization', `Bearer ${modToken}`);
-    expect(modQueue.status).toBe(200);
-    expect(modQueue.body.items).toHaveLength(0);
+    expect(modRes.status).toBe(404);
   });
 
   it('3. Searches live metadata (iTunes fallback + Spotify flow) and auto-imports albums without hardcoded catalog', async () => {
@@ -514,62 +525,5 @@ describe('Trackd Metadata-First Integration Suite', () => {
     } finally {
       recFetchSpy.mockRestore();
     }
-  });
-
-  it('8. Handles rare manual Album Submission -> Moderator Approve & Reject, plus Role Management', async () => {
-    const sub1 = await request(app)
-      .post('/api/submissions')
-      .set('Authorization', `Bearer ${userToken}`)
-      .send({
-        title: 'Private Press Tape',
-        artist: 'Rare Trio',
-        releaseYear: 1995,
-        label: 'Self-Released',
-        runtimeMinutes: 38,
-        genres: ['Jazz'],
-        description: 'Limited cassette session not listed on streaming platforms.',
-        tracklist: [{ number: 1, title: 'Side A', duration: '18:20', isHighlight: true }],
-      });
-    expect(sub1.status).toBe(201);
-
-    const sub2 = await request(app)
-      .post('/api/submissions')
-      .set('Authorization', `Bearer ${userToken}`)
-      .send({
-        title: 'Bootleg Duplicate',
-        artist: 'Unknown',
-        releaseYear: 2001,
-        label: 'Boot',
-        runtimeMinutes: 40,
-        genres: ['Electronic'],
-        description: 'Unofficial bootleg pressing.',
-        tracklist: [{ number: 1, title: 'Track 1', duration: '4:00', isHighlight: false }],
-      });
-    expect(sub2.status).toBe(201);
-
-    const approveRes = await request(app)
-      .post(`/api/moderation/submissions/${sub1.body.submission._id}/approve`)
-      .set('Authorization', `Bearer ${modToken}`)
-      .send({ reviewerNote: 'Verified rare tape.' });
-    expect(approveRes.status).toBe(200);
-    expect(await Album.countDocuments()).toBe(4);
-
-    const rejectRes = await request(app)
-      .post(`/api/moderation/submissions/${sub2.body.submission._id}/reject`)
-      .set('Authorization', `Bearer ${modToken}`)
-      .send({ reviewerNote: 'Bootleg releases are not eligible.' });
-    expect(rejectRes.status).toBe(200);
-    expect(rejectRes.body.submission.status).toBe('rejected');
-
-    const usersRes = await request(app)
-      .get('/api/moderation/users?q=maya_vinyl')
-      .set('Authorization', `Bearer ${modToken}`);
-    const maya = usersRes.body.items[0];
-    const promoteRes = await request(app)
-      .patch(`/api/moderation/users/${maya._id}/role`)
-      .set('Authorization', `Bearer ${modToken}`)
-      .send({ role: 'moderator' });
-    expect(promoteRes.status).toBe(200);
-    expect(promoteRes.body.user.role).toBe('moderator');
   });
 });

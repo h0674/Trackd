@@ -67,8 +67,7 @@ export function ListDetailPage() {
     );
   }
 
-  const canDelete =
-    user && (user._id === list.owner._id || user.role === 'moderator');
+  const canDelete = Boolean(user && user._id === list.owner._id);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">

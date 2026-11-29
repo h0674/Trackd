@@ -150,8 +150,7 @@ router.patch('/:slug', requireAuth, async (req, res) => {
   }
 
   const isOwner = list.owner.toString() === req.currentUser!._id.toString();
-  const isMod = req.currentUser!.role === 'moderator';
-  if (!isOwner && !isMod) {
+  if (!isOwner) {
     res.status(403).json({ error: 'Forbidden' });
     return;
   }
@@ -191,8 +190,7 @@ router.delete('/:slug', requireAuth, async (req, res) => {
   }
 
   const isOwner = list.owner.toString() === req.currentUser!._id.toString();
-  const isMod = req.currentUser!.role === 'moderator';
-  if (!isOwner && !isMod) {
+  if (!isOwner) {
     res.status(403).json({ error: 'Forbidden' });
     return;
   }
@@ -214,8 +212,7 @@ router.post('/:slug/items', requireAuth, async (req, res) => {
   }
 
   const isOwner = list.owner.toString() === req.currentUser!._id.toString();
-  const isMod = req.currentUser!.role === 'moderator';
-  if (!isOwner && !isMod) {
+  if (!isOwner) {
     res.status(403).json({ error: 'Forbidden' });
     return;
   }

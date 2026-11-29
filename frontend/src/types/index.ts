@@ -1,4 +1,4 @@
-export type UserRole = 'user' | 'moderator';
+export type UserRole = 'user';
 
 export type CoverMotif =
   | 'bauhaus'

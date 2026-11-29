@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
 
-export type UserRole = 'user' | 'moderator';
+export type UserRole = 'user';
 
 export interface IUser extends Document {
   _id: Types.ObjectId;
@@ -54,7 +54,7 @@ const UserSchema = new Schema<IUser>(
     },
     role: {
       type: String,
-      enum: ['user', 'moderator'],
+      enum: ['user'],
       default: 'user',
       index: true,
     },

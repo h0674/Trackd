@@ -2,21 +2,23 @@ import { connectDatabase, disconnectDatabase } from './config/db.js';
 import { env } from './config/env.js';
 import { createApp } from './app.js';
 import { Album } from './models/Album.js';
+import { Review } from './models/Review.js';
 import { User } from './models/User.js';
-import { seedDemoUsers } from './seed/seed.js';
 
 async function bootstrap() {
   await connectDatabase();
 
-  const existingUsers = await User.countDocuments();
-  if (existingUsers === 0) {
-    console.log('[seed] Empty database detected — initializing demo role accounts (0 hardcoded albums)...');
-    const summary = await seedDemoUsers(false);
-    console.log('[seed] Bootstrap complete:', summary);
-  } else {
-    const existingAlbums = await Album.countDocuments();
-    console.log(`[db] Loaded ${existingUsers} users and ${existingAlbums} cataloged albums.`);
-  }
+  // Ensure any legacy non-standard roles from older DB runs are normalized to 'user'
+  await Promise.all([
+    User.updateMany({ role: { $ne: 'user' } }, { $set: { role: 'user' } }),
+    Review.updateMany({ authorRoleSnapshot: { $ne: 'user' } }, { $set: { authorRoleSnapshot: 'user' } }),
+  ]);
+
+  const [existingUsers, existingAlbums] = await Promise.all([
+    User.countDocuments(),
+    Album.countDocuments(),
+  ]);
+  console.log(`[db] Ready: ${existingUsers} users, ${existingAlbums} cataloged releases.`);
 
   const app = createApp();
   const server = app.listen(env.port, () => {

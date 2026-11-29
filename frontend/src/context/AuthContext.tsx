@@ -5,9 +5,7 @@ import type { UserSummary } from '../types';
 interface AuthContextValue {
   user: UserSummary | null;
   loading: boolean;
-  pendingModerationCount: number;
   refreshUser: () => Promise<void>;
-  refreshModerationCount: () => Promise<void>;
   login: (identifier: string, password: string) => Promise<UserSummary>;
   register: (payload: {
     username: string;
@@ -23,22 +21,11 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserSummary | null>(null);
   const [loading, setLoading] = useState(true);
-  const [pendingModerationCount, setPendingModerationCount] = useState(0);
-
-  const refreshModerationCount = useCallback(async () => {
-    try {
-      const data = await apiFetch<{ pendingCount: number }>('/api/moderation/stats');
-      setPendingModerationCount(data.pendingCount ?? 0);
-    } catch {
-      setPendingModerationCount(0);
-    }
-  }, []);
 
   const refreshUser = useCallback(async () => {
     const token = getStoredToken();
     if (!token) {
       setUser(null);
-      setPendingModerationCount(0);
       setLoading(false);
       return;
     }
@@ -46,19 +33,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const data = await apiFetch<{ user: UserSummary }>('/api/auth/me');
       setUser(data.user);
-      if (data.user.role === 'moderator') {
-        await refreshModerationCount();
-      } else {
-        setPendingModerationCount(0);
-      }
     } catch {
       setStoredToken(null);
       setUser(null);
-      setPendingModerationCount(0);
     } finally {
       setLoading(false);
     }
-  }, [refreshModerationCount]);
+  }, []);
 
   useEffect(() => {
     refreshUser();
@@ -97,7 +78,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setStoredToken(null);
     setUser(null);
-    setPendingModerationCount(0);
   };
 
   return (
@@ -105,9 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         loading,
-        pendingModerationCount,
         refreshUser,
-        refreshModerationCount,
         login,
         register,
         logout,
