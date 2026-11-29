@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   BarChart,
   Bar,
@@ -12,6 +12,7 @@ import {
   BookmarkPlus,
   Check,
   Clock,
+  Disc3,
   Heart,
   Loader2,
   Pin,
@@ -19,13 +20,17 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '../lib/api';
+import { openExternalRelease } from '../lib/catalog';
 import { useAuth } from '../context/AuthContext';
 import { useAddToList } from '../context/AddToListContext';
-import type { AlbumSummary, ReviewItem } from '../types';
+import type {
+  AlbumSummary,
+  ExternalAlbumSearchItem,
+  ReviewItem,
+} from '../types';
 import { AlbumArtwork } from '../components/album/AlbumArtwork';
 import { ScoreBadge } from '../components/album/ScoreBadge';
 import { HalfStarRating } from '../components/album/HalfStarRating';
-import { AlbumCard } from '../components/album/AlbumCard';
 import { StreamingLinksBar } from '../components/album/StreamingLinksBar';
 import { ItemOptionsMenu } from '../components/lists/ItemOptionsMenu';
 
@@ -49,6 +54,7 @@ function parseDurationSeconds(dur: string): number {
 
 export function AlbumDetailPage() {
   const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
   const { user, refreshUser } = useAuth();
   const { openAddToList } = useAddToList();
 
@@ -63,6 +69,9 @@ export function AlbumDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [enriching, setEnriching] = useState(false);
   const [likingId, setLikingId] = useState<string | null>(null);
+  const [relatedRecs, setRelatedRecs] = useState<ExternalAlbumSearchItem[]>([]);
+  const [loadingRelated, setLoadingRelated] = useState(false);
+  const [openingRelatedId, setOpeningRelatedId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     if (!slug) return;
@@ -90,6 +99,54 @@ export function AlbumDetailPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!slug) return;
+    let cancelled = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setRelatedRecs([]);
+    setLoadingRelated(true);
+
+    apiFetch<{ items: ExternalAlbumSearchItem[] }>(
+      `/api/albums/${slug}/related?limit=10`
+    )
+      .then((res) => {
+        if (!cancelled) {
+          setRelatedRecs(res.items ?? []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRelatedRecs([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingRelated(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  const handleOpenRelated = async (item: ExternalAlbumSearchItem) => {
+    if (item.existingSlug) {
+      navigate(`/albums/${item.existingSlug}`);
+      return;
+    }
+    const key = `${item.resultType || 'album'}:${item.externalId}`;
+    setOpeningRelatedId(key);
+    try {
+      const opened = await openExternalRelease(item);
+      navigate(`/albums/${opened.slug}`);
+    } catch (err: any) {
+      toast.error(err.message || 'Could not open release');
+    } finally {
+      setOpeningRelatedId(null);
+    }
+  };
 
   const handleSaveReview = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -220,7 +277,7 @@ export function AlbumDetailPage() {
     );
   }
 
-  const { album, relatedAlbums, viewerState } = detail;
+  const { album, viewerState } = detail;
   const userScore = album.stats.userScore ?? album.stats.audienceScore ?? null;
   const tracks = album.tracklist ?? [];
   const maxTrackSeconds = Math.max(
@@ -665,16 +722,102 @@ export function AlbumDetailPage() {
         </section>
       </div>
 
-      {relatedAlbums.length > 0 && (
+      {(loadingRelated || relatedRecs.length > 0) && (
         <section>
-          <h2 className="font-display mb-4 border-b border-[#242433] pb-2 text-xl font-bold text-[#F5F3EE]">
-            More in {album.genres[0]}
-          </h2>
-          <div className="stage-wall grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {relatedAlbums.map((rel) => (
-              <AlbumCard key={rel._id} album={rel} />
-            ))}
+          <div className="mb-4 border-b border-[#242433] pb-2">
+            <h2 className="font-display text-xl font-bold text-[#F5F3EE]">
+              Similar to {album.title}
+            </h2>
+            <p className="mt-0.5 text-xs text-[#A9A6B3]">
+              Music related to {album.artist} — click any release to listen, review, or rate
+            </p>
           </div>
+
+          {loadingRelated ? (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="aspect-[3/4] animate-pulse rounded-xl border border-[#242433] bg-[#14141C]"
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="stage-wall grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {relatedRecs.map((item) => {
+                const key = `${item.resultType || 'album'}:${item.externalId}`;
+                const busy = openingRelatedId === key;
+                return (
+                  <div
+                    key={`${item.provider}:${key}`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => !openingRelatedId && handleOpenRelated(item)}
+                    onKeyDown={(e) => {
+                      if ((e.key === 'Enter' || e.key === ' ') && !openingRelatedId) {
+                        e.preventDefault();
+                        handleOpenRelated(item);
+                      }
+                    }}
+                    className={`stage-tile group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-[#242433] bg-[#14141C] text-left ${
+                      openingRelatedId ? 'pointer-events-none opacity-60' : ''
+                    }`}
+                  >
+                    <div className="relative aspect-square overflow-hidden bg-[#0A0A0E]">
+                      {item.coverImageUrl ? (
+                        <img
+                          src={item.coverImageUrl}
+                          alt={item.title}
+                          loading="lazy"
+                          className="block h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[#8D8A9B]">
+                          <Disc3 size={28} />
+                        </div>
+                      )}
+                      {busy && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-[#0A0A0E]/60">
+                          <Loader2 size={22} className="animate-spin text-[#FF3D5A]" />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-1 flex-col justify-between gap-2 p-3">
+                      <div>
+                        <h3 className="font-display line-clamp-1 text-sm font-bold text-[#F5F3EE] group-hover:text-[#FF3D5A]">
+                          {item.title}
+                        </h3>
+                        <p className="line-clamp-1 text-xs text-[#A9A6B3]">
+                          {item.artist} ·{' '}
+                          <span className="font-mono-num">{item.releaseYear}</span>
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
+                        <span className="whitespace-nowrap rounded-full bg-[#0A0A0E] px-2 py-0.5 text-[#8D8A9B]">
+                          {item.resultType === 'song'
+                            ? `Song${item.duration ? ` · ${item.duration}` : ''}`
+                            : `${item.trackCount} tracks`}
+                        </span>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {item.existingSlug && (
+                            <span className="text-[10px] font-semibold text-[#38E08D]">
+                              In Catalog
+                            </span>
+                          )}
+                          <ItemOptionsMenu
+                            target={{ type: 'external', item }}
+                            className="-mr-1"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
     </div>

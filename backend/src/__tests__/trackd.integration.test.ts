@@ -7,6 +7,7 @@ import { seedDatabase } from '../seed/seed.js';
 import {
   clearGlobalTop50Cache,
   clearSpotifyTokenCache,
+  mapToCanonicalGenres,
   spreadSameAlbumAndArtist,
 } from '../services/musicMetadata.service.js';
 
@@ -586,5 +587,81 @@ describe('Trackd Metadata-First Integration Suite', () => {
     expect(afterFollow.body.items).toHaveLength(1);
     expect(afterFollow.body.items[0].username).toBe('alex_crates');
     expect(afterFollow.body.items[0].isFollowing).toBe(true);
+  });
+
+  it('9. Classifies regional Indian soundtracks accurately and returns related-artist music via GET /api/albums/:slug/related', async () => {
+    const kgfGenres = mapToCanonicalGenres(['Kannada', 'Original Soundtrack']);
+    expect(kgfGenres.genres).toContain('Bollywood');
+    expect(kgfGenres.genres).toContain('Soundtrack');
+    expect(kgfGenres.genres).not.toContain('Indie Rock');
+
+    const relatedSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('api.deezer.com/search/artist')) {
+        return new Response(
+          JSON.stringify({
+            data: [{ id: 389540, name: 'Daft Punk' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('api.deezer.com/artist/389540/related')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              { id: 101, name: 'Basement' },
+              { id: 102, name: 'Whirr' },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('api.deezer.com/artist/101/top')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 9001,
+                title: 'Covet',
+                duration: 229,
+                link: 'https://www.deezer.com/track/9001',
+                artist: { name: 'Basement' },
+                album: { cover_big: 'https://cdn.deezer.test/basement.jpg' },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('api.deezer.com/artist/102/top')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 9002,
+                title: 'Leave',
+                duration: 204,
+                link: 'https://www.deezer.com/track/9002',
+                artist: { name: 'Whirr' },
+                album: { cover_big: 'https://cdn.deezer.test/whirr.jpg' },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('Not mocked', { status: 404 });
+    });
+
+    try {
+      const res = await request(app).get(`/api/albums/${importedRamSlug}/related`);
+      expect(res.status).toBe(200);
+      expect(res.body.items.length).toBeGreaterThanOrEqual(2);
+      const artists = res.body.items.map((item: { artist: string }) => item.artist);
+      expect(artists).toContain('Basement');
+      expect(artists).toContain('Whirr');
+    } finally {
+      relatedSpy.mockRestore();
+    }
   });
 });

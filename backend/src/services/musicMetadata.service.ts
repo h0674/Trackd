@@ -134,11 +134,27 @@ export function mapToCanonicalGenres(rawGenres: string[]): {
       lower.includes('punjabi') ||
       lower.includes('tamil') ||
       lower.includes('telugu') ||
+      lower.includes('kannada') ||
+      lower.includes('malayalam') ||
+      lower.includes('marathi') ||
+      lower.includes('bengali') ||
+      lower.includes('tollywood') ||
+      lower.includes('kollywood') ||
+      lower.includes('sandalwood') ||
+      lower.includes('regional indian') ||
       lower.includes('desi') ||
       lower.includes('bhangra') ||
       lower.includes('sufi')
     )
       matched.add('Bollywood');
+    else if (
+      lower.includes('soundtrack') ||
+      lower.includes('film') ||
+      lower.includes('score') ||
+      lower.includes('ost') ||
+      lower.includes('anime')
+    )
+      matched.add('Soundtrack');
     else if (lower.includes('jazz') || lower.includes('bossa')) matched.add('Jazz');
     else if (lower.includes('hip-hop') || lower.includes('hip hop') || lower.includes('rap'))
       matched.add('Hip-Hop');
@@ -1428,4 +1444,172 @@ export async function fetchGenreRecommendations(
   const enriched = await attachCatalogMatches(pageItems);
   const nextOffset = (normalizedOffset + take) % filtered.length;
   return { items: enriched, totalPool: filtered.length, nextOffset };
+}
+
+interface RelatedRecCacheEntry {
+  fetchedAt: number;
+  items: ExternalAlbumSearchItem[];
+}
+
+const relatedRecCache = new Map<string, RelatedRecCacheEntry>();
+
+function extractPrimaryArtist(artist: string): string {
+  const cleaned = artist
+    .split(/\s*(?:,|feat\.?|ft\.?|&|\bx\b|\bwith\b)\s*/i)[0]
+    ?.trim();
+  return cleaned || artist.trim();
+}
+
+export async function fetchRelatedForRelease(
+  artist: string,
+  title: string,
+  genres: string[],
+  secondaryGenres: string[] = [],
+  limit = 10
+): Promise<ExternalAlbumSearchItem[]> {
+  const primaryArtist = extractPrimaryArtist(artist);
+  const cacheKey = `${primaryArtist.toLowerCase()}::${title.toLowerCase().trim()}`;
+  const cached = relatedRecCache.get(cacheKey);
+  if (
+    cached &&
+    Date.now() - cached.fetchedAt < 30 * 60 * 1000 &&
+    cached.items.length > 0
+  ) {
+    return attachCatalogMatches(cached.items.slice(0, limit));
+  }
+
+  const normalizedTitle = title.toLowerCase().trim();
+  const normalizedArtist = artist.toLowerCase().trim();
+  const normalizedPrimaryArtist = primaryArtist.toLowerCase();
+
+  const excludeKeys = new Set<string>([
+    `${normalizedTitle}::${normalizedArtist}`,
+    `${normalizedTitle}::${normalizedPrimaryArtist}`,
+  ]);
+
+  const seenKeys = new Set<string>(excludeKeys);
+  const collected: ExternalAlbumSearchItem[] = [];
+
+  try {
+    const searchRes = await fetch(
+      `https://api.deezer.com/search/artist?q=${encodeURIComponent(primaryArtist)}&limit=3`,
+      { signal: AbortSignal.timeout(5000) }
+    );
+    if (searchRes.ok) {
+      const searchData = (await searchRes.json()) as {
+        data?: Array<{ id?: number; name?: string }>;
+      };
+      const candidates = searchData.data ?? [];
+      const exact = candidates.find(
+        (c) => c.name?.toLowerCase().trim() === normalizedPrimaryArtist
+      );
+      const matchedArtist = exact || candidates[0];
+
+      if (matchedArtist?.id) {
+        const relRes = await fetch(
+          `https://api.deezer.com/artist/${matchedArtist.id}/related?limit=12`,
+          { signal: AbortSignal.timeout(5000) }
+        );
+        if (relRes.ok) {
+          const relData = (await relRes.json()) as {
+            data?: Array<{ id?: number; name?: string }>;
+          };
+          const relatedArtists = (relData.data ?? [])
+            .filter((rel) => rel?.id)
+            .slice(0, 10);
+
+          const topTracksSettled = await Promise.allSettled(
+            relatedArtists.map(async (rel) => {
+              const topRes = await fetch(
+                `https://api.deezer.com/artist/${rel.id}/top?limit=3`,
+                { signal: AbortSignal.timeout(5000) }
+              );
+              if (!topRes.ok) return null;
+              const topData = (await topRes.json()) as { data?: any[] };
+              return topData.data ?? [];
+            })
+          );
+
+          for (const settled of topTracksSettled) {
+            if (settled.status !== 'fulfilled' || !Array.isArray(settled.value)) {
+              continue;
+            }
+            for (const t of settled.value) {
+              if (!t?.id || !t?.title || !t?.artist?.name) continue;
+              const trackTitle = String(t.title).trim();
+              const trackArtist = String(t.artist.name).trim();
+              const trackArtistLower = trackArtist.toLowerCase();
+              if (
+                trackArtistLower === normalizedArtist ||
+                trackArtistLower === normalizedPrimaryArtist
+              ) {
+                continue;
+              }
+              const key = `${trackTitle.toLowerCase()}::${trackArtistLower}`;
+              if (seenKeys.has(key)) continue;
+
+              seenKeys.add(key);
+              const year = t.release_date
+                ? Number(String(t.release_date).slice(0, 4)) || new Date().getFullYear()
+                : new Date().getFullYear();
+
+              collected.push({
+                provider: 'deezer',
+                resultType: 'song',
+                externalId: `deezer:${t.id}`,
+                title: trackTitle,
+                artist: trackArtist,
+                releaseYear: year,
+                coverImageUrl: t.album?.cover_big || t.album?.cover_medium || '',
+                trackCount: 1,
+                duration: formatMsToDuration((Number(t.duration) || 180) * 1000),
+                deezerUrl: t.link || undefined,
+              });
+              break;
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // Graceful fallback below if Deezer artist graph is unavailable
+  }
+
+  if (collected.length < Math.min(limit, 6)) {
+    const cleanSecondary = secondaryGenres.filter((g) => g.trim().length > 0);
+    const fallbackGenres =
+      cleanSecondary.length > 0
+        ? cleanSecondary
+        : genres.length > 0
+        ? genres
+        : ['Indie Rock'];
+
+    try {
+      const genreFallback = await fetchGenreRecommendations(
+        fallbackGenres,
+        [artist, primaryArtist],
+        seenKeys,
+        limit
+      );
+      for (const item of genreFallback.items) {
+        const key = `${item.title.toLowerCase().trim()}::${item.artist.toLowerCase().trim()}`;
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        collected.push(item);
+        if (collected.length >= limit) break;
+      }
+    } catch {
+      // Return whatever we already collected
+    }
+  }
+
+  const spaced = spreadSameAlbumAndArtist(collected, 3);
+  if (spaced.length > 0) {
+    relatedRecCache.set(cacheKey, {
+      fetchedAt: Date.now(),
+      items: spaced,
+    });
+  }
+
+  return attachCatalogMatches(spaced.slice(0, limit));
 }

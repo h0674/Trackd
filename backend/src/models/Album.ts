@@ -15,6 +15,7 @@ export const CANONICAL_GENRES = [
   'Metal',
   'Bollywood',
   'Rap',
+  'Soundtrack',
 ] as const;
 
 export type CanonicalGenre = (typeof CANONICAL_GENRES)[number];

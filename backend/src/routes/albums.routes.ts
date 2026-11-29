@@ -6,7 +6,10 @@ import { DiaryEntry } from '../models/DiaryEntry.js';
 import { AlbumList } from '../models/AlbumList.js';
 import { optionalAuth } from '../middleware/auth.js';
 import { renderAlbumCoverSvg } from '../services/coverSvg.service.js';
-import { fetchGenreRecommendations } from '../services/musicMetadata.service.js';
+import {
+  fetchGenreRecommendations,
+  fetchRelatedForRelease,
+} from '../services/musicMetadata.service.js';
 
 const router = Router();
 
@@ -334,6 +337,33 @@ router.get('/:slug/cover.svg', async (req, res) => {
   res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=86400');
   res.send(svg);
+});
+
+router.get('/:slug/related', async (req, res) => {
+  const album = await Album.findOne(
+    { slug: req.params.slug },
+    { title: 1, artist: 1, genres: 1, secondaryGenres: 1 }
+  ).lean();
+
+  if (!album) {
+    res.status(404).json({ error: 'Album not found' });
+    return;
+  }
+
+  const rawLimit = Number(req.query.limit ?? 10);
+  const limit = Number.isFinite(rawLimit)
+    ? Math.min(12, Math.max(1, Math.trunc(rawLimit)))
+    : 10;
+
+  const items = await fetchRelatedForRelease(
+    album.artist,
+    album.title,
+    album.genres ?? [],
+    album.secondaryGenres ?? [],
+    limit
+  );
+
+  res.json({ items });
 });
 
 router.get('/:slug', optionalAuth, async (req, res) => {
