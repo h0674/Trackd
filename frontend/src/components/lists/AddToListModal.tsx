@@ -296,7 +296,7 @@ export function AddToListModal({ target, onClose }: AddToListModalProps) {
                     <span
                       className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
                         isAdded
-                          ? 'bg-[#38E08D] text-[#0A0A0E]'
+                          ? 'bg-[#FF3D5A] text-white'
                           : 'border border-[#2F2F42] bg-[#14141C] text-[#F5F3EE]'
                       }`}
                     >
@@ -334,12 +334,12 @@ export function AddToListModal({ target, onClose }: AddToListModalProps) {
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="New list title..."
-              className="flex-1 rounded-xl border border-[#242433] bg-[#0A0A0E] px-3 py-2 text-sm text-[#F5F3EE] placeholder-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
+              className="flex-1 rounded-xl border border-[#242433] bg-[#0A0A0E] px-3 py-2 text-sm text-[#F5F3EE] placeholder-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
             />
             <button
               type="submit"
               disabled={creating || newTitle.trim().length < 2}
-              className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl bg-[#38E08D] px-4 py-2 text-xs font-bold text-[#0A0A0E] transition hover:bg-[#49EB9B] disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl bg-[#FF3D5A] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#FF556E] disabled:opacity-50"
             >
               {creating ? <Loader2 size={13} className="animate-spin" /> : 'Create & Add'}
             </button>

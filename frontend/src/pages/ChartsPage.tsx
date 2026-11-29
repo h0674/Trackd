@@ -191,7 +191,7 @@ export function ChartsPage() {
             onClick={() => handleSwitchView('community')}
             className={`cursor-pointer whitespace-nowrap rounded-full px-4 py-1.5 font-semibold transition ${
               view === 'community'
-                ? 'bg-[#38E08D] text-[#0A0A0E]'
+                ? 'bg-[#FF3D5A] text-white'
                 : 'text-[#A9A6B3] hover:text-[#F5F3EE]'
             }`}
           >

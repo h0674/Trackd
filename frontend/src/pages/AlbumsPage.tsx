@@ -159,7 +159,7 @@ export function AlbumsPage() {
           </div>
           <button
             type="submit"
-            className="cursor-pointer whitespace-nowrap rounded-full bg-[#38E08D] px-4 py-2 text-sm font-bold text-[#0A0A0E] hover:bg-[#49EB9B]"
+            className="cursor-pointer whitespace-nowrap rounded-full bg-[#FF3D5A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#FF556E]"
           >
             Search
           </button>
@@ -268,7 +268,7 @@ export function AlbumsPage() {
           <div className="mt-5 flex items-center justify-center gap-3">
             <Link
               to="/login"
-              className="rounded-full bg-[#38E08D] px-5 py-2 text-sm font-bold text-[#0A0A0E] hover:bg-[#49EB9B]"
+              className="rounded-full bg-[#FF3D5A] px-5 py-2 text-sm font-semibold text-white hover:bg-[#FF556E]"
             >
               Sign in
             </Link>

@@ -251,7 +251,7 @@ export function ProfilePage() {
                 className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold transition ${
                   profileUser.isFollowing
                     ? 'border border-[#242433] bg-[#0A0A0E] text-[#F5F3EE] hover:border-[#FF3D5A]/60'
-                    : 'bg-[#FF3D5A] text-[#0A0A0E] hover:bg-[#FF556E]'
+                    : 'bg-[#FF3D5A] text-white hover:bg-[#FF556E]'
                 }`}
               >
                 {profileUser.isFollowing ? (
@@ -532,7 +532,7 @@ export function ProfilePage() {
               onClick={() => setTab(t.key)}
               className={`cursor-pointer whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition ${
                 tab === t.key
-                  ? 'bg-[#FF3D5A] font-bold text-[#0A0A0E]'
+                  ? 'bg-[#FF3D5A] font-semibold text-white'
                   : 'text-[#A9A6B3] hover:text-[#F5F3EE]'
               }`}
             >
@@ -804,7 +804,7 @@ export function ProfilePage() {
                 type="button"
                 disabled={savingTop4}
                 onClick={handleSaveTopFour}
-                className="cursor-pointer rounded-full bg-[#FF3D5A] px-5 py-2 text-sm font-bold text-[#0A0A0E] hover:bg-[#FF556E] disabled:opacity-50"
+                className="cursor-pointer rounded-full bg-[#FF3D5A] px-5 py-2 text-sm font-semibold text-white hover:bg-[#FF556E] disabled:opacity-50"
               >
                 {savingTop4 ? 'Saving...' : 'Save Top 4'}
               </button>

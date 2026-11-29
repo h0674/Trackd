@@ -34,7 +34,7 @@ export function RegisterPage() {
   return (
     <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
       <div className="rounded-2xl border border-[#242433] bg-[#14141C] p-6 shadow-2xl">
-        <div className="flex items-center gap-2 text-[#38E08D]">
+        <div className="flex items-center gap-2 text-[#FF3D5A]">
           <Disc3 size={22} />
           <h1 className="font-display text-xl font-extrabold text-[#F5F3EE]">
             Sign up for Trackd
@@ -57,7 +57,7 @@ export function RegisterPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="your_handle"
-              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
+              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
             />
           </div>
           <div>
@@ -70,7 +70,7 @@ export function RegisterPage() {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Your Name"
-              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
+              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
             />
           </div>
           <div>
@@ -83,7 +83,7 @@ export function RegisterPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
+              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
             />
           </div>
           <div>
@@ -97,13 +97,13 @@ export function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimum 6 characters"
-              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
+              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={submitting}
-            className="w-full cursor-pointer rounded-full bg-[#38E08D] py-2.5 text-sm font-bold text-[#0A0A0E] transition hover:bg-[#49EB9B] disabled:opacity-50"
+            className="w-full cursor-pointer rounded-full bg-[#FF3D5A] py-2.5 text-sm font-semibold text-white transition hover:bg-[#FF556E] disabled:opacity-50"
           >
             {submitting ? 'Creating account...' : 'Create Account'}
           </button>

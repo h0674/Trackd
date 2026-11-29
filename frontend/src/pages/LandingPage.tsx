@@ -73,10 +73,7 @@ export function LandingPage() {
         {/* Left Editorial Hero + Live Chart Preview */}
         <div className="space-y-8 lg:col-span-7">
           <div>
-            <p className="font-mono-num text-xs font-semibold uppercase tracking-[0.2em] text-[#38E08D]">
-              Social Music Catalog · User Ratings &amp; Lists
-            </p>
-            <h1 className="font-display mt-3 text-4xl font-extrabold leading-[1.04] tracking-tight text-[#F5F3EE] sm:text-5xl lg:text-6xl">
+            <h1 className="font-display text-4xl font-extrabold leading-[1.04] tracking-tight text-[#F5F3EE] sm:text-5xl lg:text-6xl">
               Every song rated.
               <br />
               Every shelf curated.
@@ -182,7 +179,7 @@ export function LandingPage() {
                 onClick={() => setAuthTab('signup')}
                 className={`cursor-pointer rounded-full py-2 font-bold transition ${
                   authTab === 'signup'
-                    ? 'bg-[#38E08D] text-[#0A0A0E]'
+                    ? 'bg-[#FF3D5A] text-white'
                     : 'text-[#A9A6B3] hover:text-[#F5F3EE]'
                 }`}
               >
@@ -225,7 +222,7 @@ export function LandingPage() {
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       placeholder="your_handle"
-                      className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
+                      className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
                     />
                   </div>
                   <div>
@@ -238,7 +235,7 @@ export function LandingPage() {
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="Your Name"
-                      className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
+                      className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -253,7 +250,7 @@ export function LandingPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
+                    className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
                   />
                 </div>
 
@@ -268,14 +265,14 @@ export function LandingPage() {
                     value={signupPassword}
                     onChange={(e) => setSignupPassword(e.target.value)}
                     placeholder="Minimum 6 characters"
-                    className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
+                    className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#38E08D] py-3 text-sm font-bold text-[#0A0A0E] transition hover:bg-[#49EB9B] disabled:opacity-50"
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FF3D5A] py-3 text-sm font-semibold text-white transition hover:bg-[#FF556E] disabled:opacity-50"
                 >
                   {submitting && <Loader2 size={15} className="animate-spin" />}
                   {submitting ? 'Creating account...' : 'Create Free Account'}

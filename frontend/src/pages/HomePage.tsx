@@ -196,7 +196,7 @@ export function HomePage() {
             </div>
             <button
               type="submit"
-              className="cursor-pointer whitespace-nowrap rounded-xl bg-[#38E08D] px-6 py-3.5 text-sm font-bold text-[#0A0A0E] transition hover:bg-[#49EB9B]"
+              className="cursor-pointer whitespace-nowrap rounded-xl bg-[#FF3D5A] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#FF556E]"
             >
               Search
             </button>

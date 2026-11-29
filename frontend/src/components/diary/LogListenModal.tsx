@@ -378,7 +378,7 @@ export function LogListenModal({
             <button
               type="submit"
               disabled={saving}
-              className="cursor-pointer rounded-full bg-[#38E08D] px-5 py-2 text-sm font-bold text-[#0A0A0E] transition hover:bg-[#49EB9B] disabled:opacity-50"
+              className="cursor-pointer rounded-full bg-[#FF3D5A] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#FF556E] disabled:opacity-50"
             >
               {saving ? 'Saving...' : 'Save to Diary'}
             </button>

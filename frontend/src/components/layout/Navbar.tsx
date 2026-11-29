@@ -128,7 +128,7 @@ export function Navbar() {
                 {mobileOpen ? <X size={18} /> : <Menu size={18} />}
               </button>
             </>
-          ) : (
+          ) : !isHomeRoute ? (
             <div className="flex items-center gap-2">
               <Link
                 to="/login"
@@ -144,7 +144,7 @@ export function Navbar() {
                 Sign up
               </Link>
             </div>
-          )}
+          ) : null}
         </div>
       </div>
 

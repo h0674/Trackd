@@ -32,7 +32,7 @@ export function ListsPage() {
 
         <Link
           to={user ? '/lists/new' : '/login'}
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#38E08D] px-4 py-2 text-sm font-bold text-[#0A0A0E] hover:bg-[#49EB9B]"
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FF3D5A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#FF556E]"
         >
           <Plus size={15} /> Create a new list
         </Link>

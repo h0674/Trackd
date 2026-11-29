@@ -274,7 +274,7 @@ export function ListEditorPage() {
           <button
             type="submit"
             disabled={saving}
-            className="cursor-pointer rounded-full bg-[#FF3D5A] px-6 py-2.5 text-sm font-bold text-[#0A0A0E] hover:bg-[#FF556E] disabled:opacity-50"
+            className="cursor-pointer rounded-full bg-[#FF3D5A] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#FF556E] disabled:opacity-50"
           >
             {saving ? 'Publishing...' : 'Publish List'}
           </button>
