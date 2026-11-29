@@ -57,8 +57,7 @@ const rejectSchema = z.object({
 });
 
 const roleUpdateSchema = z.object({
-  role: z.enum(['user', 'critic', 'moderator']),
-  criticPublication: z.string().trim().max(60).optional(),
+  role: z.enum(['user', 'moderator']),
 });
 
 router.get('/stats', async (_req, res) => {
@@ -89,7 +88,6 @@ router.get('/stats', async (_req, res) => {
     totalReviews,
     usersByRole: {
       user: roleMap.get('user') ?? 0,
-      critic: roleMap.get('critic') ?? 0,
       moderator: roleMap.get('moderator') ?? 0,
     },
   });
@@ -249,14 +247,6 @@ router.patch('/users/:id/role', async (req, res) => {
   }
 
   targetUser.role = parsed.data.role;
-  if (parsed.data.role === 'critic') {
-    targetUser.criticPublication =
-      parsed.data.criticPublication?.trim() ||
-      targetUser.criticPublication ||
-      'Independent Critic';
-  } else {
-    targetUser.criticPublication = undefined;
-  }
   await targetUser.save();
 
   // Propagate role change to existing reviews & recompute affected albums

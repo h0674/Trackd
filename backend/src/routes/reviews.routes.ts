@@ -8,7 +8,6 @@ import { recomputeAlbumStats } from '../services/albumStats.service.js';
 const router = Router();
 
 const reviewListQuerySchema = z.object({
-  role: z.enum(['all', 'critic', 'audience']).default('all'),
   sort: z.enum(['recent', 'highest', 'lowest', 'popular']).default('popular'),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -35,13 +34,8 @@ router.get('/albums/:slug/reviews', optionalAuth, async (req, res) => {
     return;
   }
 
-  const { role, sort, page, limit } = parsed.data;
+  const { sort, page, limit } = parsed.data;
   const filter: Record<string, unknown> = { album: album._id };
-  if (role === 'critic') {
-    filter.authorRoleSnapshot = 'critic';
-  } else if (role === 'audience') {
-    filter.authorRoleSnapshot = { $ne: 'critic' };
-  }
 
   let sortStage: Record<string, 1 | -1> = { likesCount: -1, createdAt: -1 };
   if (sort === 'recent') sortStage = { createdAt: -1 };
@@ -53,7 +47,7 @@ router.get('/albums/:slug/reviews', optionalAuth, async (req, res) => {
       .sort(sortStage)
       .skip((page - 1) * limit)
       .limit(limit)
-      .populate('user', 'username displayName role criticPublication avatarColor')
+      .populate('user', 'username displayName role avatarColor')
       .lean(),
     Review.countDocuments(filter),
   ]);
@@ -101,7 +95,7 @@ router.put('/albums/:slug/reviews', requireAuth, async (req, res) => {
       },
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
-  ).populate('user', 'username displayName role criticPublication avatarColor');
+  ).populate('user', 'username displayName role avatarColor');
 
   await recomputeAlbumStats(album._id);
   const updatedAlbum = await Album.findById(album._id).lean();

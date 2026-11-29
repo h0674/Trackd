@@ -32,7 +32,7 @@ export function AlbumArtwork({
   if (coverImageUrl && !imageError) {
     return (
       <div
-        className={`relative aspect-square overflow-hidden rounded-sm border border-[#2A2A34] shadow-lg select-none ${className}`}
+        className={`relative aspect-square overflow-hidden rounded-lg border border-[#242433] shadow-lg select-none ${className}`}
         style={{ backgroundColor: primaryColor }}
       >
         <img
@@ -64,7 +64,7 @@ export function AlbumArtwork({
             <rect x="42" y="42" width="144" height="144" fill={secondaryColor} />
             <circle cx="256" cy="136" r="88" fill={accentColor} />
             <polygon points="42,330 200,180 358,330" fill={secondaryColor} opacity="0.92" />
-            <line x1="42" y1="196" x2="358" y2="196" stroke="#F3EFE6" strokeWidth="2" opacity="0.45" />
+            <line x1="42" y1="196" x2="358" y2="196" stroke="#F5F3EE" strokeWidth="2" opacity="0.45" />
           </>
         );
       case 'swiss-grid':
@@ -102,9 +102,9 @@ export function AlbumArtwork({
       case 'prism-split':
         return (
           <>
-            <polygon points="200,52 332,296 68,296" fill="none" stroke="#F3EFE6" strokeWidth="3" />
+            <polygon points="200,52 332,296 68,296" fill="none" stroke="#F5F3EE" strokeWidth="3" />
             <polygon points="200,52 266,296 200,296" fill={accentColor} opacity="0.88" />
-            <line x1="16" y1="205" x2="152" y2="170" stroke="#F3EFE6" strokeWidth="3" />
+            <line x1="16" y1="205" x2="152" y2="170" stroke="#F5F3EE" strokeWidth="3" />
             <line x1="248" y1="170" x2="384" y2="132" stroke={accentColor} strokeWidth="6" />
             <line x1="248" y1="180" x2="384" y2="210" stroke={secondaryColor} strokeWidth="6" />
           </>
@@ -117,7 +117,7 @@ export function AlbumArtwork({
             <rect x="104" y="82" width="14" height="205" rx="2" fill={secondaryColor} />
             <rect x="130" y="130" width="14" height="110" rx="2" />
             <rect x="156" y="64" width="14" height="240" rx="2" />
-            <rect x="182" y="98" width="14" height="170" rx="2" fill="#F3EFE6" />
+            <rect x="182" y="98" width="14" height="170" rx="2" fill="#F5F3EE" />
             <rect x="208" y="72" width="14" height="225" rx="2" />
             <rect x="234" y="122" width="14" height="125" rx="2" fill={secondaryColor} />
             <rect x="260" y="92" width="14" height="185" rx="2" />
@@ -164,7 +164,7 @@ export function AlbumArtwork({
               </radialGradient>
             </defs>
             <rect x="0" y="0" width="400" height="400" fill={`url(#${gradId})`} />
-            <circle cx="200" cy="182" r="112" fill="none" stroke="#F3EFE6" strokeWidth="1.5" opacity="0.42" />
+            <circle cx="200" cy="182" r="112" fill="none" stroke="#F5F3EE" strokeWidth="1.5" opacity="0.42" />
           </>
         );
     }
@@ -172,7 +172,7 @@ export function AlbumArtwork({
 
   return (
     <div
-      className={`relative aspect-square overflow-hidden rounded-sm border border-[#2A2A34] shadow-lg select-none ${className}`}
+      className={`relative aspect-square overflow-hidden rounded-lg border border-[#242433] shadow-lg select-none ${className}`}
       style={{ backgroundColor: primaryColor }}
     >
       <svg
@@ -184,11 +184,11 @@ export function AlbumArtwork({
         {renderMotif()}
         {!compact && (
           <>
-            <rect x="0" y="328" width="400" height="72" fill="#0B0B0E" fillOpacity="0.78" />
+            <rect x="0" y="328" width="400" height="72" fill="#0A0A0E" fillOpacity="0.8" />
             <text
               x="20"
               y="356"
-              fill="#F3EFE6"
+              fill="#F5F3EE"
               fontFamily="Bricolage Grotesque, system-ui, sans-serif"
               fontSize="16"
               fontWeight="700"
@@ -198,8 +198,8 @@ export function AlbumArtwork({
             <text
               x="20"
               y="379"
-              fill="#B5AFA6"
-              fontFamily="Hanken Grotesk, system-ui, sans-serif"
+              fill="#A9A6B3"
+              fontFamily="Work Sans, system-ui, sans-serif"
               fontSize="12.5"
               fontWeight="500"
             >

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{width:1440px;height:900px;overflow:hidden;background:#0F1115;color:#F4F3EE;font-family:'Manrope',sans-serif}
+  header{height:64px;background:#2348E0;display:flex;align-items:center;justify-content:space-between;padding:0 52px}
+  .brand{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:28px;letter-spacing:.06em;color:#FFFFFF}
+  nav{display:flex;gap:26px;font-size:13px;font-weight:600;color:#DCE4FF}
+  .cta{background:#F4F3EE;color:#0F1115;padding:8px 16px;font-weight:700;font-size:13px}
+  main{max-width:1280px;margin:0 auto;padding:38px 52px;display:grid;gap:32px}
+  .hero{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center;border-bottom:1px solid #222732;padding-bottom:32px}
+  h1{font-family:'Barlow Condensed',sans-serif;font-size:52px;line-height:1.0;letter-spacing:.01em;text-transform:uppercase}
+  .search{margin-top:20px;display:flex;gap:10px}
+  .input{flex:1;background:#171B22;border:1px solid #2B3240;padding:13px 15px;color:#9BA3B4;font-size:14px}
+  .btn{background:#2348E0;color:#FFFFFF;padding:13px 22px;font-weight:700;font-size:14px}
+  .obi-card{background:#171B22;border:1px solid #2B3240;display:grid;grid-template-columns:46px 156px 1fr;align-items:stretch}
+  .obi{background:#2348E0;color:#FFFFFF;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:12px 4px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;writing-mode:vertical-rl;transform:rotate(180deg)}
+  .art{background:#253244;height:156px}
+  .meta{padding:16px 20px}
+  .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+  .item{border:1px solid #222732;background:#171B22;display:grid;grid-template-columns:22px 1fr}
+  .mini-obi{background:#2348E0;font-family:'JetBrains Mono',monospace;font-size:10px;color:#FFF;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg)}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">TRACKD</div>
+    <nav><span>Discover</span><span>Catalog</span><span>Charts</span><span>Lists</span><span>Diary</span><span>Community</span></nav>
+    <div class="cta">+ Log Listen</div>
+  </header>
+  <main>
+    <section class="hero">
+      <div>
+        <h1>Official pressings, liner notes &amp; obi scores.</h1>
+        <p style="margin-top:10px;color:#A1A9B8;font-size:14px;line-height:1.5">Search any release live to import track durations and artwork, wrapped with Verified Critic vs. Audience scores.</p>
+        <div class="search"><div class="input">Search album, artist, or Spotify URL...</div><div class="btn">Import</div></div>
+      </div>
+      <div class="obi-card">
+        <div class="obi">TRK-001 · 1969</div>
+        <div class="art"></div>
+        <div class="meta">
+          <div style="font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:700">IN A SILENT WAY</div>
+          <div style="font-size:13px;color:#A1A9B8">Miles Davis · Columbia</div>
+          <div style="margin-top:16px;font-family:'JetBrains Mono',monospace;font-size:12px"><span style="color:#E8A838">CRITICS 90</span> · <span style="color:#38C77E">AUDIENCE 93</span></div>
+        </div>
+      </div>
+    </section>
+    <section>
+      <div style="font-family:'Barlow Condensed',sans-serif;font-size:22px;letter-spacing:.04em;margin-bottom:14px">IMPORT EDITION SHELF</div>
+      <div class="grid">
+        <div class="item"><div class="mini-obi">95</div><div style="padding:8px"><div style="aspect-ratio:1/1;background:#26374D;margin-bottom:6px"></div><div style="font-size:12px;font-weight:600">Kind of Blue</div></div></div>
+        <div class="item"><div class="mini-obi" style="background:#E8A838;color:#0F1115">94</div><div style="padding:8px"><div style="aspect-ratio:1/1;background:#4A2633;margin-bottom:6px"></div><div style="font-size:12px;font-weight:600">Loveless</div></div></div>
+        <div class="item"><div class="mini-obi" style="background:#38C77E;color:#0F1115">96</div><div style="padding:8px"><div style="aspect-ratio:1/1;background:#243F34;margin-bottom:6px"></div><div style="font-size:12px;font-weight:600">Blonde</div></div></div>
+        <div class="item"><div class="mini-obi">93</div><div style="padding:8px"><div style="aspect-ratio:1/1;background:#3B3424;margin-bottom:6px"></div><div style="font-size:12px;font-weight:600">Illmatic</div></div></div>
+        <div class="item"><div class="mini-obi" style="background:#E8A838;color:#0F1115">92</div><div style="padding:8px"><div style="aspect-ratio:1/1;background:#282A42;margin-bottom:6px"></div><div style="font-size:12px;font-weight:600">Untrue</div></div></div>
+        <div class="item"><div class="mini-obi" style="background:#38C77E;color:#0F1115">91</div><div style="padding:8px"><div style="aspect-ratio:1/1;background:#213A42;margin-bottom:6px"></div><div style="font-size:12px;font-weight:600">Green</div></div></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

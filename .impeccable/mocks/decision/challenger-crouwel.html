@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Work+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{width:1440px;height:900px;overflow:hidden;background:#0C1024;color:#F4F6FF;font-family:'Work Sans',sans-serif;background-image:linear-gradient(to right,rgba(68,94,210,.13) 1px,transparent 1px),linear-gradient(to bottom,rgba(68,94,210,.13) 1px,transparent 1px);background-size:48px 48px}
+  header{height:64px;background:#2348E0;display:flex;align-items:center;justify-content:space-between;padding:0 48px;border-bottom:2px solid #44E08D}
+  .brand{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:28px;letter-spacing:.06em;color:#FFF}
+  nav{display:flex;gap:24px;font-family:'JetBrains Mono',monospace;font-size:12px;text-transform:uppercase;color:#E2E8FF}
+  .cta{background:#FF4A2E;color:#FFF;padding:9px 16px;font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;letter-spacing:.05em}
+  main{max-width:1320px;margin:0 auto;padding:34px 48px;display:grid;gap:28px}
+  .hero{display:grid;grid-template-columns:1.15fr 1fr;gap:32px;align-items:stretch}
+  .panel{background:#131936;border:1px solid #2E3D7A;padding:28px}
+  h1{font-family:'Barlow Condensed',sans-serif;font-size:58px;line-height:.95;text-transform:uppercase;letter-spacing:.01em}
+  .search{margin-top:20px;display:flex;gap:8px}
+  .input{flex:1;background:#0C1024;border:1px solid #3C50A3;padding:13px 16px;color:#A7B5EB;font-size:14px}
+  .btn{background:#44E08D;color:#0C1024;padding:13px 22px;font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:800;letter-spacing:.05em}
+  .spot{background:#2348E0;padding:22px;display:grid;grid-template-columns:150px 1fr;gap:20px;align-items:center}
+  .plates{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+  .card{background:#131936;border:1px solid #2E3D7A;padding:10px}
+  .art{aspect-ratio:1/1;background:#202B5C;margin-bottom:8px;position:relative}
+  .pill{position:absolute;bottom:8px;left:8px;background:#FF4A2E;color:#FFF;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;padding:2px 6px}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">TRACKD // 26</div>
+    <nav><span>Discover</span><span>Catalog</span><span>Charts</span><span>Lists</span><span>Diary</span><span>Community</span></nav>
+    <div class="cta">+ LOG LISTEN</div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="panel">
+        <h1>SOUND ARCHIVE.<br/><span style="color:#44E08D">LIVE METADATA.</span></h1>
+        <p style="margin-top:10px;color:#B8C3F0;font-size:14px;line-height:1.5">Search any release in the world, auto-import full tracklists &amp; durations, and weigh Verified Critics against Audience scores.</p>
+        <div class="search"><div class="input">Search any album, artist, or Spotify URL...</div><div class="btn">IMPORT</div></div>
+      </div>
+      <div class="spot">
+        <div style="width:150px;height:150px;background:#0C1024;border:2px solid #44E08D"></div>
+        <div>
+          <div style="font-family:'Barlow Condensed',sans-serif;font-size:32px;font-weight:800;line-height:1">CURRENTS</div>
+          <div style="font-size:13px;color:#DCE4FF;margin-top:4px">Tame Impala · 2015 · 13 tracks</div>
+          <div style="margin-top:16px;display:flex;gap:10px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600">
+            <span style="background:#FF4A2E;padding:4px 8px">CRITICS 91</span>
+            <span style="background:#44E08D;color:#0C1024;padding:4px 8px">AUDIENCE 94</span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section>
+      <div style="font-family:'Barlow Condensed',sans-serif;font-size:22px;letter-spacing:.04em;margin-bottom:12px">HIGHEST RATED PLATES</div>
+      <div class="plates">
+        <div class="card"><div class="art" style="background:#2A4B7C"><div class="pill">95</div></div><div style="font-size:13px;font-weight:600">Kind of Blue</div></div>
+        <div class="card"><div class="art" style="background:#6B2340"><div class="pill" style="background:#44E08D;color:#0C1024">94</div></div><div style="font-size:13px;font-weight:600">Loveless</div></div>
+        <div class="card"><div class="art" style="background:#1D4E3E"><div class="pill">96</div></div><div style="font-size:13px;font-weight:600">Blonde</div></div>
+        <div class="card"><div class="art" style="background:#4D3D22"><div class="pill" style="background:#44E08D;color:#0C1024">93</div></div><div style="font-size:13px;font-weight:600">Illmatic</div></div>
+        <div class="card"><div class="art" style="background:#312659"><div class="pill">92</div></div><div style="font-size:13px;font-weight:600">Untrue</div></div>
+        <div class="card"><div class="art" style="background:#542C24"><div class="pill" style="background:#44E08D;color:#0C1024">91</div></div><div style="font-size:13px;font-weight:600">In Rainbows</div></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

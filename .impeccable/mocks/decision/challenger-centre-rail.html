@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=Work+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{width:1440px;height:900px;overflow:hidden;background:#F5F0E6;color:#151412;font-family:'Newsreader',serif}
+  header{height:60px;background:#FAF7F0;border-bottom:1px solid #151412;display:flex;align-items:center;justify-content:space-between;padding:0 56px}
+  .brand{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600;letter-spacing:.14em}
+  nav{display:flex;gap:26px;font-family:'Work Sans',sans-serif;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+  .cta{background:#C83223;color:#FAF7F0;padding:8px 16px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+  main{max-width:1280px;margin:0 auto;padding:36px 56px}
+  .frame{display:grid;grid-template-columns:1fr 76px 1fr;border-top:1px solid #151412;border-bottom:1px solid #151412}
+  .col{padding:28px 24px}
+  .rail{border-left:1px solid #151412;border-right:1px solid #151412;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:24px 0;font-family:'JetBrains Mono',monospace;font-size:11px;color:#C83223}
+  h1{font-size:42px;line-height:1.1;font-weight:400}
+  .search{margin-top:20px;display:flex;border:1px solid #151412}
+  .input{flex:1;padding:12px 14px;background:#FAF7F0;font-family:'Work Sans',sans-serif;font-size:14px;color:#666057}
+  .btn{background:#151412;color:#FAF7F0;padding:12px 20px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em}
+  .track{display:flex;justify-content:space-between;border-bottom:1px solid #D9D2C5;padding:9px 0;font-family:'Work Sans',sans-serif;font-size:13px}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">TRACKD // EDITION</div>
+    <nav><span>Discover</span><span>Catalog</span><span>Charts</span><span>Lists</span><span>Diary</span></nav>
+    <div class="cta">+ Log Listen</div>
+  </header>
+  <main>
+    <section class="frame">
+      <div class="col">
+        <h1>Music reference, ratings &amp; liner apparatus.</h1>
+        <p style="margin-top:12px;font-family:'Work Sans',sans-serif;font-size:14px;color:#57524A;line-height:1.5">Search any album live to pull official cover plates and exact track timings into a ruled two-column edition.</p>
+        <div class="search"><div class="input">Search album or Spotify URL...</div><div class="btn">IMPORT</div></div>
+      </div>
+      <div class="rail"><span>01</span><span>C·94</span><span>A·92</span><span>LP</span></div>
+      <div class="col">
+        <div style="display:flex;gap:18px;margin-bottom:16px">
+          <div style="width:110px;height:110px;background:#223447;border:1px solid #151412"></div>
+          <div>
+            <div style="font-size:26px">Kind of Blue</div>
+            <div style="font-family:'Work Sans',sans-serif;font-size:13px;color:#57524A">Miles Davis · Columbia · 1959</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:11px;margin-top:10px;color:#C83223">VERIFIED CRITICS 95 · AUDIENCE 94</div>
+          </div>
+        </div>
+        <div class="track"><span>01. So What</span><span style="font-family:'JetBrains Mono',monospace">9:22</span></div>
+        <div class="track"><span>02. Freddie Freeloader</span><span style="font-family:'JetBrains Mono',monospace">9:46</span></div>
+        <div class="track"><span>03. Blue in Green</span><span style="font-family:'JetBrains Mono',monospace">5:37</span></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

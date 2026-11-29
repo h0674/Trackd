@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{width:1440px;height:900px;overflow:hidden;background:#F5F4F6;color:#16181A;font-family:'Hanken Grotesk',sans-serif}
+  header{height:72px;background:#FAF6F5;border-bottom:1px solid #C9C7C4;display:flex;align-items:center;justify-content:space-between;padding:0 56px}
+  .brand{font-family:'JetBrains Mono',monospace;font-weight:500;font-size:15px;letter-spacing:.14em}
+  nav{display:flex;gap:28px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#4E5257}
+  .cta{background:#16181A;color:#F5F4F6;padding:10px 18px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+  main{max-width:1320px;margin:0 auto;padding:44px 56px}
+  .top{display:grid;grid-template-columns:1.2fr 1fr;gap:48px;border-bottom:1px solid #C9C7C4;padding-bottom:36px;align-items:end}
+  h1{font-size:62px;font-weight:400;line-height:1.0;letter-spacing:-.02em}
+  .search{display:flex;margin-top:24px}
+  .input{flex:1;background:#FFFFFF;border:1px solid #C9C7C4;padding:14px 16px;font-size:15px;color:#55595E}
+  .btn{background:#16181A;color:#FFFFFF;padding:14px 24px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+  .featured{border:1px solid #C9C7C4;background:#FFFFFF;padding:18px;display:grid;grid-template-columns:140px 1fr;gap:20px;position:relative}
+  .seal{position:absolute;top:-14px;right:18px;background:#DCDDF3;border:1px solid #16181A;border-radius:999px;padding:6px 12px;font-family:'JetBrains Mono',monospace;font-size:11px}
+  .plate-row{display:grid;grid-template-columns:repeat(4,1fr);border-left:1px solid #C9C7C4;margin-top:28px}
+  .cell{border-right:1px solid #C9C7C4;border-bottom:1px solid #C9C7C4;border-top:1px solid #C9C7C4;padding:18px;background:#FFFFFF}
+  .art{aspect-ratio:1/1;background:#E2E0DC;margin-bottom:12px}
+  .meta{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.08em;color:#5E6268;text-transform:uppercase}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">TRACKD // ARCHIVE</div>
+    <nav><span>Discover</span><span>Catalog</span><span>Charts</span><span>Lists</span><span>Diary</span><span>Community</span></nav>
+    <div class="cta">+ Log Listen</div>
+  </header>
+  <main>
+    <section class="top">
+      <div>
+        <h1>Music ratings, liner notes &amp; plates.</h1>
+        <div class="search"><div class="input">Search any release or paste Spotify URL...</div><div class="btn">Import</div></div>
+      </div>
+      <div class="featured">
+        <div class="seal">CRITICS 95 · AUDIENCE 92</div>
+        <div style="width:140px;height:140px;background:#26303D"></div>
+        <div>
+          <div class="meta">PLATE 001 · 2016</div>
+          <div style="font-size:26px;font-weight:600;margin-top:6px">Blonde</div>
+          <div style="font-size:14px;color:#55595E">Frank Ocean · Boys Don't Cry</div>
+          <div class="meta" style="margin-top:16px;color:#1C6E52">17 TRACKS · 60 MIN</div>
+        </div>
+      </div>
+    </section>
+    <section class="plate-row">
+      <div class="cell"><div class="art" style="background:#2C3E50"></div><div class="meta">01 · JAZZ · 94 CRITIC</div><div style="font-size:17px;font-weight:600;margin-top:4px">Kind of Blue</div></div>
+      <div class="cell"><div class="art" style="background:#5A383E"></div><div class="meta">02 · SHOEGAZE · 92 CRITIC</div><div style="font-size:17px;font-weight:600;margin-top:4px">Loveless</div></div>
+      <div class="cell"><div class="art" style="background:#2A4034"></div><div class="meta">03 · AMBIENT · 91 CRITIC</div><div style="font-size:17px;font-weight:600;margin-top:4px">Green</div></div>
+      <div class="cell"><div class="art" style="background:#3B3429"></div><div class="meta">04 · HIP-HOP · 96 CRITIC</div><div style="font-size:17px;font-weight:600;margin-top:4px">Illmatic</div></div>
+    </section>
+  </main>
+</body>
+</html>

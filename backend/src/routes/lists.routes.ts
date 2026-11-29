@@ -68,7 +68,7 @@ router.get('/', optionalAuth, async (req, res) => {
       .sort(sortStage)
       .skip((page - 1) * limit)
       .limit(limit)
-      .populate('owner', 'username displayName role criticPublication avatarColor')
+      .populate('owner', 'username displayName role avatarColor')
       .populate('items.album', 'slug title artist releaseYear coverArt coverImageUrl stats')
       .lean(),
     AlbumList.countDocuments(filter),
@@ -90,7 +90,7 @@ router.get('/', optionalAuth, async (req, res) => {
 
 router.get('/:slug', optionalAuth, async (req, res) => {
   const list = await AlbumList.findOne({ slug: req.params.slug })
-    .populate('owner', 'username displayName role criticPublication avatarColor bio')
+    .populate('owner', 'username displayName role avatarColor bio')
     .populate('items.album', 'slug title artist releaseYear genres coverArt coverImageUrl stats')
     .lean();
 
@@ -135,7 +135,7 @@ router.post('/', requireAuth, async (req, res) => {
   });
 
   const populated = await AlbumList.findById(created._id)
-    .populate('owner', 'username displayName role criticPublication avatarColor')
+    .populate('owner', 'username displayName role avatarColor')
     .populate('items.album', 'slug title artist releaseYear genres coverArt coverImageUrl stats')
     .lean();
 
@@ -176,7 +176,7 @@ router.patch('/:slug', requireAuth, async (req, res) => {
 
   await list.save();
   const populated = await AlbumList.findById(list._id)
-    .populate('owner', 'username displayName role criticPublication avatarColor')
+    .populate('owner', 'username displayName role avatarColor')
     .populate('items.album', 'slug title artist releaseYear genres coverArt coverImageUrl stats')
     .lean();
 
@@ -199,6 +199,63 @@ router.delete('/:slug', requireAuth, async (req, res) => {
 
   await list.deleteOne();
   res.json({ ok: true });
+});
+
+const addItemSchema = z.object({
+  albumId: z.string().min(1),
+  note: z.string().trim().max(500).default(''),
+});
+
+router.post('/:slug/items', requireAuth, async (req, res) => {
+  const list = await AlbumList.findOne({ slug: req.params.slug });
+  if (!list) {
+    res.status(404).json({ error: 'List not found' });
+    return;
+  }
+
+  const isOwner = list.owner.toString() === req.currentUser!._id.toString();
+  const isMod = req.currentUser!.role === 'moderator';
+  if (!isOwner && !isMod) {
+    res.status(403).json({ error: 'Forbidden' });
+    return;
+  }
+
+  const parsed = addItemSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid item payload' });
+    return;
+  }
+
+  const alreadyExists = list.items.some(
+    (it) => it.album.toString() === parsed.data.albumId
+  );
+  if (alreadyExists) {
+    const populated = await AlbumList.findById(list._id)
+      .populate('owner', 'username displayName role avatarColor')
+      .populate('items.album', 'slug title artist releaseYear genres coverArt coverImageUrl stats')
+      .lean();
+    res.json({ list: populated, added: false, alreadyExists: true });
+    return;
+  }
+
+  if (list.items.length >= 50) {
+    res.status(400).json({ error: 'List is full (max 50 items)' });
+    return;
+  }
+
+  list.items.push({
+    album: parsed.data.albumId as any,
+    rank: list.items.length + 1,
+    note: parsed.data.note,
+  });
+  await list.save();
+
+  const populated = await AlbumList.findById(list._id)
+    .populate('owner', 'username displayName role avatarColor')
+    .populate('items.album', 'slug title artist releaseYear genres coverArt coverImageUrl stats')
+    .lean();
+
+  res.json({ list: populated, added: true, alreadyExists: false });
 });
 
 router.post('/:slug/like', requireAuth, async (req, res) => {

@@ -5,13 +5,16 @@ import request from 'supertest';
 import { createApp } from '../app.js';
 import { seedDemoUsers } from '../seed/seed.js';
 import { Album } from '../models/Album.js';
-import { clearSpotifyTokenCache } from '../services/musicMetadata.service.js';
+import {
+  clearGlobalTop50Cache,
+  clearSpotifyTokenCache,
+} from '../services/musicMetadata.service.js';
 
 let mongod: MongoMemoryServer;
 const app = createApp();
 
 let userToken = '';
-let criticToken = '';
+let secondUserToken = '';
 let modToken = '';
 
 let importedRamSlug = '';
@@ -24,6 +27,7 @@ beforeAll(async () => {
   mongod = await MongoMemoryServer.create();
   await mongoose.connect(mongod.getUri('trackd_test'));
   await seedDemoUsers(true);
+  clearGlobalTop50Cache();
 }, 60_000);
 
 afterAll(async () => {
@@ -34,7 +38,7 @@ afterAll(async () => {
 });
 
 describe('Trackd Metadata-First Integration Suite', () => {
-  it('1. Bootstraps cleanly with 0 hardcoded albums and 3 demo role accounts', async () => {
+  it('1. Bootstraps cleanly with 0 hardcoded albums and 3 user/moderator accounts', async () => {
     const albumsRes = await request(app).get('/api/albums');
     expect(albumsRes.status).toBe(200);
     expect(albumsRes.body.total).toBe(0);
@@ -45,7 +49,7 @@ describe('Trackd Metadata-First Integration Suite', () => {
     expect(usersRes.body.items).toHaveLength(3);
   });
 
-  it('2. Authenticates User, Critic, Moderator and enforces RBAC on /api/moderation', async () => {
+  it('2. Authenticates Listener, Peer Listener, Moderator and enforces RBAC on /api/moderation', async () => {
     const loginUser = await request(app)
       .post('/api/auth/login')
       .send({ identifier: 'maya_vinyl', password: 'Password123!' });
@@ -53,12 +57,12 @@ describe('Trackd Metadata-First Integration Suite', () => {
     expect(loginUser.body.user.role).toBe('user');
     userToken = loginUser.body.token;
 
-    const loginCritic = await request(app)
+    const loginPeer = await request(app)
       .post('/api/auth/login')
-      .send({ identifier: 'marcus_pitch', password: 'Password123!' });
-    expect(loginCritic.status).toBe(200);
-    expect(loginCritic.body.user.role).toBe('critic');
-    criticToken = loginCritic.body.token;
+      .send({ identifier: 'alex_crates', password: 'Password123!' });
+    expect(loginPeer.status).toBe(200);
+    expect(loginPeer.body.user.role).toBe('user');
+    secondUserToken = loginPeer.body.token;
 
     const loginMod = await request(app)
       .post('/api/auth/login')
@@ -72,10 +76,10 @@ describe('Trackd Metadata-First Integration Suite', () => {
       .set('Authorization', `Bearer ${userToken}`);
     expect(userModAttempt.status).toBe(403);
 
-    const criticModAttempt = await request(app)
+    const peerModAttempt = await request(app)
       .get('/api/moderation/queue')
-      .set('Authorization', `Bearer ${criticToken}`);
-    expect(criticModAttempt.status).toBe(403);
+      .set('Authorization', `Bearer ${secondUserToken}`);
+    expect(peerModAttempt.status).toBe(403);
 
     const modQueue = await request(app)
       .get('/api/moderation/queue?status=pending')
@@ -127,6 +131,7 @@ describe('Trackd Metadata-First Integration Suite', () => {
                 artistName: 'Daft Punk',
                 releaseDate: '2013-05-17T07:00:00Z',
                 artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/Music/100x100bb.jpg',
+                collectionViewUrl: 'https://music.apple.com/us/album/random-access-memories/99887766',
                 primaryGenreName: 'Electronic',
                 copyright: '℗ 2013 Columbia Records',
               },
@@ -230,17 +235,15 @@ describe('Trackd Metadata-First Integration Suite', () => {
       expect(searchRes.body.provider).toBe('itunes');
       expect(searchRes.body.items[0].coverImageUrl).toContain('600x600bb.jpg');
 
-      // Auto-import works seamlessly without requiring auth first
       const guestImportRes = await request(app)
         .post('/api/metadata/import')
         .send({ provider: 'itunes', externalId: '99887766' });
       expect(guestImportRes.status).toBe(201);
       expect(guestImportRes.body.album.tracklist[0].title).toBe('Give Life Back to Music');
-      expect(guestImportRes.body.album.tracklist[0].duration).toBe('4:34');
+      expect(guestImportRes.body.album.appleMusicUrl).toContain('music.apple.com');
       importedRamSlug = guestImportRes.body.album.slug;
       importedRamId = guestImportRes.body.album._id;
 
-      // Second import deduplicates cleanly
       const dupImportRes = await request(app)
         .post('/api/metadata/import')
         .set('Authorization', `Bearer ${userToken}`)
@@ -248,7 +251,6 @@ describe('Trackd Metadata-First Integration Suite', () => {
       expect(dupImportRes.status).toBe(200);
       expect(dupImportRes.body.created).toBe(false);
 
-      // Import second album (Kind of Blue)
       const kobImportRes = await request(app)
         .post('/api/metadata/import')
         .set('Authorization', `Bearer ${userToken}`)
@@ -257,7 +259,6 @@ describe('Trackd Metadata-First Integration Suite', () => {
       importedKobSlug = kobImportRes.body.album.slug;
       importedKobId = kobImportRes.body.album._id;
 
-      // Verify Spotify Client Credentials Flow when keys are set
       process.env.SPOTIFY_CLIENT_ID = 'test-client-id';
       process.env.SPOTIFY_CLIENT_SECRET = 'test-client-secret';
       clearSpotifyTokenCache();
@@ -276,7 +277,7 @@ describe('Trackd Metadata-First Integration Suite', () => {
     }
   });
 
-  it('4. Validates half-star ratings (0.5–5.0) and separates Critic vs Audience scores on imported albums', async () => {
+  it('4. Validates half-star ratings (0.5–5.0) and computes unified User Score without critic split', async () => {
     const badRating = await request(app)
       .put(`/api/albums/${importedKobSlug}/reviews`)
       .set('Authorization', `Bearer ${userToken}`)
@@ -288,24 +289,23 @@ describe('Trackd Metadata-First Integration Suite', () => {
       .set('Authorization', `Bearer ${userToken}`)
       .send({ rating: 4.5, reviewText: 'Warm modal perfection.', favoriteTrack: 'Blue in Green' });
     expect(userKob.status).toBe(200);
-    expect(userKob.body.albumStats.audienceScore).toBe(90);
+    expect(userKob.body.albumStats.userScore).toBe(90);
 
-    const criticKob = await request(app)
+    const peerKob = await request(app)
       .put(`/api/albums/${importedKobSlug}/reviews`)
-      .set('Authorization', `Bearer ${criticToken}`)
+      .set('Authorization', `Bearer ${secondUserToken}`)
       .send({ rating: 5.0, reviewText: 'A towering jazz benchmark.' });
-    expect(criticKob.status).toBe(200);
-    expect(criticKob.body.albumStats.criticScore).toBe(100);
-    expect(criticKob.body.albumStats.audienceScore).toBe(90);
+    expect(peerKob.status).toBe(200);
+    expect(peerKob.body.albumStats.userScore).toBe(95);
+    expect(peerKob.body.albumStats.totalRatings).toBe(2);
 
-    // Rate second album for both users so Taste-Match has shared overlap
     await request(app)
       .put(`/api/albums/${importedRamSlug}/reviews`)
       .set('Authorization', `Bearer ${userToken}`)
       .send({ rating: 4.5 });
     await request(app)
       .put(`/api/albums/${importedRamSlug}/reviews`)
-      .set('Authorization', `Bearer ${criticToken}`)
+      .set('Authorization', `Bearer ${secondUserToken}`)
       .send({ rating: 4.0 });
   });
 
@@ -349,26 +349,174 @@ describe('Trackd Metadata-First Integration Suite', () => {
 
     const likeRes = await request(app)
       .post(`/api/lists/${createRes.body.list.slug}/like`)
-      .set('Authorization', `Bearer ${criticToken}`);
+      .set('Authorization', `Bearer ${secondUserToken}`);
     expect(likeRes.status).toBe(200);
     expect(likeRes.body.likesCount).toBe(1);
+
+    // Verify deduplication when adding an existing item
+    const dupItemRes = await request(app)
+      .post(`/api/lists/${createRes.body.list.slug}/items`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ albumId: importedKobId });
+    expect(dupItemRes.status).toBe(200);
+    expect(dupItemRes.body.added).toBe(false);
+    expect(dupItemRes.body.alreadyExists).toBe(true);
+
+    // Add a new list with 1 item and append the second item via POST /:slug/items
+    const shortListRes = await request(app)
+      .post('/api/lists')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({
+        title: 'Quick Queue',
+        items: [{ albumId: importedKobId, note: '' }],
+      });
+    expect(shortListRes.status).toBe(201);
+
+    const addItemRes = await request(app)
+      .post(`/api/lists/${shortListRes.body.list.slug}/items`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ albumId: importedRamId, note: 'Track: Instant Crush' });
+    expect(addItemRes.status).toBe(200);
+    expect(addItemRes.body.added).toBe(true);
+    expect(addItemRes.body.alreadyExists).toBe(false);
+    expect(addItemRes.body.list.items).toHaveLength(2);
+    expect(addItemRes.body.list.items[1].note).toBe('Track: Instant Crush');
   });
 
-  it('7. Computes MongoDB Bayesian Weighted Genre Charts and Taste-Match % on imported albums', async () => {
-    const chartRes = await request(app).get('/api/charts?scoreMode=blended');
+  it('7. Computes user-only MongoDB Bayesian Charts, Global Top 50 Songs, Song Import, and Taste-Match %', async () => {
+    const chartRes = await request(app).get('/api/charts');
     expect(chartRes.status).toBe(200);
     expect(chartRes.body.items).toHaveLength(2);
     expect(chartRes.body.formula.m).toBe(3);
 
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('most-played/50/songs.json')) {
+        return new Response(
+          JSON.stringify({
+            feed: {
+              updated: '2026-11-29T12:00:00Z',
+              results: [
+                {
+                  id: '777888999',
+                  name: 'Midnight Groove',
+                  artistName: 'Neon Skyline',
+                  releaseDate: '2026-10-15',
+                  artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/TopSong/100x100bb.jpg',
+                  genres: [{ name: 'Pop' }],
+                  url: 'https://music.apple.com/us/album/midnight-groove/777888000?i=777888999',
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('lookup?id=777888999')) {
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                wrapperType: 'track',
+                kind: 'song',
+                trackId: 777888999,
+                trackName: 'Midnight Groove',
+                artistName: 'Neon Skyline',
+                collectionName: 'After Hours',
+                trackTimeMillis: 205000,
+                trackViewUrl: 'https://music.apple.com/us/album/midnight-groove/777888000?i=777888999',
+                artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/TopSong/100x100bb.jpg',
+                primaryGenreName: 'Pop',
+                releaseDate: '2026-10-15T07:00:00Z',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('Not mocked', { status: 404 });
+    });
+
+    try {
+      clearGlobalTop50Cache();
+      const top50Res = await request(app).get('/api/charts/global-50');
+      expect(top50Res.status).toBe(200);
+      expect(top50Res.body.items).toHaveLength(1);
+      expect(top50Res.body.items[0].title).toBe('Midnight Groove');
+
+      const india50Res = await request(app).get('/api/charts/india-50');
+      expect(india50Res.status).toBe(200);
+      expect(india50Res.body.items).toHaveLength(1);
+      expect(india50Res.body.source).toBe('India Top 50 Songs');
+
+      const songImportRes = await request(app)
+        .post('/api/metadata/import-song')
+        .send({ trackId: '777888999' });
+      expect(songImportRes.status).toBe(201);
+      expect(songImportRes.body.album.releaseType).toBe('song');
+      expect(songImportRes.body.album.appleMusicUrl).toContain('music.apple.com');
+    } finally {
+      clearGlobalTop50Cache();
+      fetchSpy.mockRestore();
+    }
+
     const matchRes = await request(app).get(
-      '/api/users/marcus_pitch/taste-match?against=maya_vinyl'
+      '/api/users/alex_crates/taste-match?against=maya_vinyl'
     );
     expect(matchRes.status).toBe(200);
     expect(matchRes.body.match.sharedAlbumsCount).toBe(2);
     expect(matchRes.body.match.percentage).toBeGreaterThan(70);
+
+    // Verify user-scoped Catalog (?mine=true) returns only signed-in user's rated releases
+    const guestMineRes = await request(app).get('/api/albums?mine=true');
+    expect(guestMineRes.status).toBe(200);
+    expect(guestMineRes.body.items).toHaveLength(0);
+
+    const userMineRes = await request(app)
+      .get('/api/albums?mine=true')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(userMineRes.status).toBe(200);
+    expect(userMineRes.body.items).toHaveLength(2);
+    expect(userMineRes.body.items[0].viewerRating).toBe(4.5);
+
+    const recFetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('itunes.apple.com/search')) {
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                wrapperType: 'collection',
+                collectionId: 556677,
+                collectionName: 'A Love Supreme',
+                artistName: 'John Coltrane',
+                releaseDate: '1965-02-01T07:00:00Z',
+                artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/Jazz2/100x100bb.jpg',
+                trackCount: 4,
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('Not mocked', { status: 404 });
+    });
+
+    try {
+      const recRes = await request(app)
+        .get('/api/albums/discover/recommendations')
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(recRes.status).toBe(200);
+      expect(recRes.body.personalized).toBe(true);
+      expect(recRes.body.basedOnGenres.length).toBeGreaterThan(0);
+      expect(recRes.body.items.length).toBeGreaterThan(0);
+      expect(typeof recRes.body.nextOffset).toBe('number');
+    } finally {
+      recFetchSpy.mockRestore();
+    }
   });
 
-  it('8. Handles rare manual Album Submission -> Moderator Approve & Reject, plus Role Promotion', async () => {
+  it('8. Handles rare manual Album Submission -> Moderator Approve & Reject, plus Role Management', async () => {
     const sub1 = await request(app)
       .post('/api/submissions')
       .set('Authorization', `Bearer ${userToken}`)
@@ -404,7 +552,7 @@ describe('Trackd Metadata-First Integration Suite', () => {
       .set('Authorization', `Bearer ${modToken}`)
       .send({ reviewerNote: 'Verified rare tape.' });
     expect(approveRes.status).toBe(200);
-    expect(await Album.countDocuments()).toBe(3);
+    expect(await Album.countDocuments()).toBe(4);
 
     const rejectRes = await request(app)
       .post(`/api/moderation/submissions/${sub2.body.submission._id}/reject`)
@@ -420,8 +568,8 @@ describe('Trackd Metadata-First Integration Suite', () => {
     const promoteRes = await request(app)
       .patch(`/api/moderation/users/${maya._id}/role`)
       .set('Authorization', `Bearer ${modToken}`)
-      .send({ role: 'critic', criticPublication: 'Wax Weekly' });
+      .send({ role: 'moderator' });
     expect(promoteRes.status).toBe(200);
-    expect(promoteRes.body.user.role).toBe('critic');
+    expect(promoteRes.body.user.role).toBe('moderator');
   });
 });

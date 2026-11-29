@@ -1,14 +1,11 @@
 import { type PipelineStage } from 'mongoose';
 import { Album } from '../models/Album.js';
 
-export type ChartScoreMode = 'blended' | 'critic' | 'audience';
-
 export interface ChartsQueryParams {
   genre?: string;
   decade?: number;
   yearFrom?: number;
   yearTo?: number;
-  scoreMode?: ChartScoreMode;
   minRatings?: number;
   page?: number;
   limit?: number;
@@ -23,6 +20,7 @@ export interface ChartAlbumItem {
   releaseYear: number;
   label: string;
   runtimeMinutes: number;
+  releaseType?: 'album' | 'song';
   genres: string[];
   coverArt: {
     primaryColor: string;
@@ -33,12 +31,9 @@ export interface ChartAlbumItem {
   };
   coverImageUrl?: string;
   stats: {
-    criticScore: number | null;
-    audienceScore: number | null;
-    criticCount: number;
-    audienceCount: number;
+    userScore: number | null;
+    overallAvgStars: number | null;
     totalRatings: number;
-    scoreSpread: number | null;
   };
   weightedScore: number;
   weightedStars: number;
@@ -55,7 +50,6 @@ export interface ChartsResponse {
     C: number;
     CScore: number;
     m: number;
-    scoreMode: ChartScoreMode;
   };
   facets: {
     genres: { genre: string; count: number }[];
@@ -66,13 +60,11 @@ export interface ChartsResponse {
 export async function getWeightedCharts(
   params: ChartsQueryParams
 ): Promise<ChartsResponse> {
-  const scoreMode: ChartScoreMode = params.scoreMode || 'blended';
   const minRatings = Math.max(1, params.minRatings ?? 1);
   const page = Math.max(1, params.page ?? 1);
-  const limit = Math.min(100, Math.max(1, params.limit ?? 25));
+  const limit = Math.min(100, Math.max(1, params.limit ?? 50));
   const m = 3;
 
-  // Base match filters (decade / year / genre)
   const baseMatch: Record<string, unknown> = {};
   if (params.genre && params.genre !== 'all') {
     baseMatch.genres = params.genre;
@@ -89,45 +81,12 @@ export async function getWeightedCharts(
     baseMatch.releaseYear = yearCond;
   }
 
-  // Score-mode specific vote count & raw rating fields computed in MongoDB
-  const voteCountExpr =
-    scoreMode === 'critic'
-      ? '$stats.criticCount'
-      : scoreMode === 'audience'
-      ? '$stats.audienceCount'
-      : '$stats.totalRatings';
-
-  const rawStarsExpr =
-    scoreMode === 'critic'
-      ? '$stats.criticAvgStars'
-      : scoreMode === 'audience'
-      ? '$stats.audienceAvgStars'
-      : {
-          $cond: [
-            {
-              $and: [
-                { $ne: ['$stats.criticAvgStars', null] },
-                { $ne: ['$stats.audienceAvgStars', null] },
-              ],
-            },
-            {
-              $add: [
-                { $multiply: ['$stats.criticAvgStars', 0.4] },
-                { $multiply: ['$stats.audienceAvgStars', 0.6] },
-              ],
-            },
-            {
-              $ifNull: ['$stats.criticAvgStars', '$stats.audienceAvgStars'],
-            },
-          ],
-        };
-
   const pipeline: PipelineStage[] = [
     ...(Object.keys(baseMatch).length > 0 ? [{ $match: baseMatch }] : []),
     {
       $addFields: {
-        v: { $ifNull: [voteCountExpr, 0] },
-        R: rawStarsExpr,
+        v: { $ifNull: ['$stats.totalRatings', 0] },
+        R: '$stats.overallAvgStars',
         decadeBucket: {
           $multiply: [{ $floor: { $divide: ['$releaseYear', 10] } }, 10],
         },
@@ -170,16 +129,14 @@ export async function getWeightedCharts(
               releaseYear: 1,
               label: 1,
               runtimeMinutes: 1,
+              releaseType: 1,
               genres: 1,
               coverArt: 1,
               coverImageUrl: 1,
               stats: {
-                criticScore: '$stats.criticScore',
-                audienceScore: '$stats.audienceScore',
-                criticCount: '$stats.criticCount',
-                audienceCount: '$stats.audienceCount',
+                userScore: { $ifNull: ['$stats.userScore', '$stats.audienceScore'] },
+                overallAvgStars: '$stats.overallAvgStars',
                 totalRatings: '$stats.totalRatings',
-                scoreSpread: '$stats.scoreSpread',
               },
               v: 1,
               R: 1,
@@ -234,6 +191,7 @@ export async function getWeightedCharts(
                       releaseYear: '$$a.releaseYear',
                       label: '$$a.label',
                       runtimeMinutes: '$$a.runtimeMinutes',
+                      releaseType: '$$a.releaseType',
                       genres: '$$a.genres',
                       coverArt: '$$a.coverArt',
                       coverImageUrl: '$$a.coverImageUrl',
@@ -291,7 +249,6 @@ export async function getWeightedCharts(
       C,
       CScore: Math.round(C * 200) / 10,
       m,
-      scoreMode,
     },
     facets: {
       genres: result?.genreFacets ?? [],

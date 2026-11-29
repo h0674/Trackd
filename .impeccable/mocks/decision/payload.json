@@ -1,0 +1,124 @@
+{
+  "title": "Choose Trackd's bold visual world",
+  "question": "Bolder register (foreign forms at full commitment): Variable Specimen (leader), Crouwel Festival Grid, Kinetic Album Wall, or Category Standard.",
+  "options": [
+    {
+      "id": "challenger-variable-specimen",
+      "kind": "challenger",
+      "catalogId": "variable-font-specimen",
+      "label": "Kinetic Foundry Specimen",
+      "verdict": "competitive",
+      "kicker": "THE ROLL",
+      "lineage": "Interactive variable-type foundry specimens",
+      "thesis": "High-contrast gallery paper & ink black with an electric vermilion foundry accent where kinetic display type and live rating weights breathe in real time.",
+      "palette": ["#F9F8F6", "#FFFFFF", "#111112", "#FF3B1D", "#12875A", "#E3E1DC"],
+      "materials": ["foundry paper stock", "variable-weight display type", "vermilion accent"],
+      "viewport": "Monumental display headline & live album search above hairline-ruled specimen rows, bold vermilion rating controls, and sharp square album covers.",
+      "case": "Dealt leader: ultra-crisp hierarchy and kinetic typography, though monochrome paper relies on album covers and vermilion accents for festival color.",
+      "risk": "High-key white paper reads architectural rather than late-night club.",
+      "raised": [
+        {
+          "from": "challenger-japanese-web",
+          "raise": "Dense boxed utility tabs keep multi-filter Charts and Moderation scannable."
+        },
+        {
+          "from": "challenger-botanical",
+          "raise": "Consistent square plate scale anchors Diary and Top 4 shelves on one baseline."
+        }
+      ],
+      "html": ".impeccable/mocks/decision/challenger-variable-specimen.html",
+      "comp": ".impeccable/mocks/decision/challenger-variable-specimen.png"
+    },
+    {
+      "id": "challenger-crouwel",
+      "kind": "challenger",
+      "catalogId": "crouwel-grid-specimen",
+      "label": "Crouwel Festival Grid",
+      "verdict": "wins",
+      "lineage": "Wim Crouwel Dutch modernist music festival & Stedelijk exhibition grids",
+      "thesis": "Visible construction-grid hairlines paired with saturated Cobalt-Blue, Signal Coral, and Acid-Lime poster planes for unmistakable music-festival energy.",
+      "palette": ["#0C1024", "#131936", "#2348E0", "#FF4A2E", "#44E08D", "#F4F6FF"],
+      "materials": ["visible construction grid", "saturated cobalt/coral blocks", "modular condensed type"],
+      "viewport": "Cobalt-blue & deep-indigo festival grid with visible hairline cells, bold Search hero, asymmetric Spotlight plate, and color-blocked Critic/Audience meters.",
+      "case": "Wins on both axes: delivers the expressive festival-poster color & kinetic energy requested while keeping every album, search bar, and chart row razor-sharp.",
+      "risk": "Bold visible gridlines and saturated blocks require disciplined whitespace so dense tables stay calm.",
+      "html": ".impeccable/mocks/decision/challenger-crouwel.html",
+      "comp": ".impeccable/mocks/decision/challenger-crouwel.png"
+    },
+    {
+      "id": "challenger-streaming-wall",
+      "kind": "challenger",
+      "catalogId": "pop-culture-shelf-streaming-title-card-wall",
+      "label": "Kinetic Stage-Black Album Wall",
+      "verdict": "wins",
+      "lineage": "Full-bleed stage-lit catalog walls with focus expansion & neighbor dimming",
+      "thesis": "Stage-black canvas where full-bleed album artwork leads; focused sleeves lift and glow with neon-coral & emerald rating chips while neighbors recede.",
+      "palette": ["#0A0A0E", "#14141C", "#1E1E29", "#F5F3EE", "#FF3D5A", "#38E08D"],
+      "materials": ["stage-black backdrop", "full-bleed expanding sleeves", "vivid coral/emerald signals"],
+      "viewport": "Sleek stage-black bar, glowing coral search CTA, and expanding album shelves where hovered/focused covers swell cleanly and reveal Critic/Audience scores.",
+      "case": "Wins on both axes: modern dark energy that puts official album covers first with tactile kinetic hover/focus expansion.",
+      "risk": "Too many expanding animations at once can distract during table/chart scanning if not scoped to album shelves.",
+      "html": ".impeccable/mocks/decision/challenger-streaming-wall.html",
+      "comp": ".impeccable/mocks/decision/challenger-streaming-wall.png"
+    },
+    {
+      "id": "challenger-star-atlas",
+      "kind": "challenger",
+      "catalogId": "notation-diagram-systems-star-atlas",
+      "label": "Nocturnal Star Atlas",
+      "verdict": "declined",
+      "lineage": "Deep-navy astronomical star charts with magnitude dot hierarchies",
+      "palette": ["#080D1A", "#F0F4FA", "#FF6B3D"],
+      "materials": ["celestial navy", "magnitude dot scale"],
+      "viewport": "Coordinate star-chart grid with magnitude dots.",
+      "case": "Waiting in pool (4th challenger): strong nocturnal navy + coral palette, though constellation lines feel less musical than the festival grid or stage wall.",
+      "kept": "Magnitude-scaled dot markers for Taste-Match % constellations."
+    },
+    {
+      "id": "challenger-japanese-web",
+      "kind": "challenger",
+      "catalogId": "japanese-high-density-web",
+      "label": "Japanese High-Density Portal",
+      "verdict": "declined",
+      "lineage": "Packed Tokyo editorial & commerce module grids",
+      "palette": ["#FFFFFF", "#111111", "#E60023"],
+      "materials": ["packed hairline boxes", "utility-red tabs"],
+      "viewport": "Tight multi-column tile mosaic.",
+      "case": "Fuses weakly for music discovery: tiny boxed commerce modules crowd out album artwork.",
+      "kept": "Compact utility-red header tabs for Moderation & Charts."
+    },
+    {
+      "id": "challenger-botanical",
+      "kind": "challenger",
+      "catalogId": "editorial-sequence-montage-botanical-folio-season",
+      "label": "Botanical Season Folio",
+      "verdict": "declined",
+      "lineage": "Fixed-scale sequential botanical plates",
+      "palette": ["#F7F2E7", "#2B5B3F", "#9E2A2B"],
+      "materials": ["sepia rules", "fixed-scale cream plates"],
+      "viewport": "Sequential 5-plate seasonal strip.",
+      "case": "Fuses poorly: botanical specimen aesthetic lacks kinetic music-festival energy.",
+      "kept": "Uniform plate scale across Diary & Top 4 strips."
+    }
+  ],
+  "reroll": {
+    "registers": ["safer", "bolder"]
+  },
+  "buildPath": {
+    "value": "code",
+    "toggle": false
+  },
+  "canon": true,
+  "canonCard": {
+    "kind": "canon",
+    "label": "Standard Music Log",
+    "thesis": "Clean dark-charcoal rating grid played straight with standard spacing and neutral borders.",
+    "palette": ["#111317", "#191C22", "#F3F4F6", "#3B82F6", "#10B981"],
+    "materials": ["matte charcoal cards", "rounded sans UI"],
+    "viewport": "Familiar top bar, search box, and standard 6-column album grid.",
+    "risk": "Clean and legible, though visually indistinguishable from category defaults.",
+    "html": ".impeccable/mocks/decision/canon.html",
+    "comp": ".impeccable/mocks/decision/canon.png"
+  },
+  "steer": true
+}

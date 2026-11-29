@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2, Search, SlidersHorizontal, Disc3 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '../lib/api';
-import type {
-  AlbumSummary,
-  ExternalAlbumSearchItem,
-  MetadataProvider,
-} from '../types';
+import { openExternalRelease } from '../lib/catalog';
+import { useAuth } from '../context/AuthContext';
+import type { AlbumSummary, ExternalAlbumSearchItem } from '../types';
 import { AlbumCard } from '../components/album/AlbumCard';
+import { ItemOptionsMenu } from '../components/lists/ItemOptionsMenu';
 
 interface AlbumsResponse {
   items: AlbumSummary[];
@@ -16,11 +15,13 @@ interface AlbumsResponse {
   page: number;
   totalPages: number;
   genres: string[];
+  requiresAuth?: boolean;
 }
 
 const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950];
 
 export function AlbumsPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState<AlbumsResponse | null>(null);
@@ -34,17 +35,14 @@ export function AlbumsPage() {
 
   const [inputQ, setInputQ] = useState(q);
 
-  // Live metadata search results when `q` is non-empty
   const [liveResults, setLiveResults] = useState<ExternalAlbumSearchItem[]>([]);
-  const [liveProvider, setLiveProvider] = useState<MetadataProvider>('itunes');
   const [liveSearching, setLiveSearching] = useState(false);
-  const [importingId, setImportingId] = useState<string | null>(null);
+  const [openingId, setOpeningId] = useState<string | null>(null);
 
   useEffect(() => {
     setInputQ(q);
   }, [q]);
 
-  // When `q` is provided, search live metadata directly
   useEffect(() => {
     const trimmed = q.trim();
     if (trimmed.length < 2) {
@@ -53,28 +51,38 @@ export function AlbumsPage() {
     }
 
     setLiveSearching(true);
-    apiFetch<{
-      provider: MetadataProvider;
-      items: ExternalAlbumSearchItem[];
-    }>(`/api/metadata/search?q=${encodeURIComponent(trimmed)}&limit=12`)
+    apiFetch<{ items: ExternalAlbumSearchItem[] }>(
+      `/api/metadata/search?q=${encodeURIComponent(trimmed)}&limit=18`
+    )
       .then((res) => {
-        setLiveProvider(res.provider);
         setLiveResults(res.items);
       })
       .catch((err: any) => {
-        toast.error(err.message || 'Live metadata search failed');
+        toast.error(err.message || 'Search failed');
       })
       .finally(() => setLiveSearching(false));
   }, [q]);
 
-  // When `q` is empty, load Trackd's imported/rated community catalog
   useEffect(() => {
     if (q.trim().length >= 2) {
       setLoading(false);
       return;
     }
+    if (!user) {
+      setData({
+        items: [],
+        total: 0,
+        page: 1,
+        totalPages: 1,
+        genres: [],
+        requiresAuth: true,
+      });
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const params = new URLSearchParams();
+    params.set('mine', 'true');
     if (genre && genre !== 'all') params.set('genre', genre);
     if (decade) params.set('decade', decade);
     params.set('sort', sort);
@@ -84,30 +92,21 @@ export function AlbumsPage() {
     apiFetch<AlbumsResponse>(`/api/albums?${params.toString()}`)
       .then(setData)
       .finally(() => setLoading(false));
-  }, [q, genre, decade, sort, page]);
+  }, [q, genre, decade, sort, page, user?._id]);
 
-  const handleOpenOrAutoImport = async (item: ExternalAlbumSearchItem) => {
+  const handleOpenRelease = async (item: ExternalAlbumSearchItem) => {
     if (item.existingSlug) {
       navigate(`/albums/${item.existingSlug}`);
       return;
     }
-    setImportingId(item.externalId);
+    setOpeningId(`${item.resultType || 'album'}:${item.externalId}`);
     try {
-      const res = await apiFetch<{ album: AlbumSummary }>(
-        '/api/metadata/import',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            provider: item.provider,
-            externalId: item.externalId,
-          }),
-        }
-      );
-      navigate(`/albums/${res.album.slug}`);
+      const album = await openExternalRelease(item);
+      navigate(`/albums/${album.slug}`);
     } catch (err: any) {
-      toast.error(err.message || 'Could not import album');
+      toast.error(err.message || 'Could not open release');
     } finally {
-      setImportingId(null);
+      setOpeningId(null);
     }
   };
 
@@ -124,21 +123,23 @@ export function AlbumsPage() {
     updateParam('q', inputQ.trim());
   };
 
-  const isLiveSearchMode = q.trim().length >= 2;
+  const isSearchMode = q.trim().length >= 2;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      <div className="flex flex-col justify-between gap-4 border-b border-[#2A2A34] pb-5 md:flex-row md:items-end">
+      <div className="flex flex-col justify-between gap-4 border-b border-[#242433] pb-5 md:flex-row md:items-end">
         <div>
-          <h1 className="font-display text-3xl font-bold text-[#F3EFE6]">
-            {isLiveSearchMode ? 'Live Album Search' : 'Catalog Explorer'}
+          <h1 className="font-display text-3xl font-extrabold text-[#F5F3EE]">
+            {isSearchMode ? 'Search Results' : 'Your Catalog'}
           </h1>
-          <p className="mt-1 text-sm text-[#A6A096]">
-            {isLiveSearchMode
-              ? `Searching live metadata (${liveProvider}) — click any release to import & rate automatically`
-              : data && data.total > 0
-              ? `${data.total} imported & community-rated releases`
-              : 'Search any album above to import its cover art, songs, and durations automatically'}
+          <p className="mt-1 text-sm text-[#A9A6B3]">
+            {isSearchMode
+              ? 'Click any song or album to read reviews, listen, or rate'
+              : user
+              ? data && data.total > 0
+                ? `${data.total} rated or reviewed ${data.total === 1 ? 'release' : 'releases'}`
+                : 'Music you have rated or reviewed appears here'
+              : 'Sign in to view the music you have rated and reviewed'}
           </p>
         </div>
 
@@ -146,30 +147,30 @@ export function AlbumsPage() {
           <div className="relative">
             <Search
               size={15}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#34C77B]"
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#38E08D]"
             />
             <input
               type="search"
               value={inputQ}
               onChange={(e) => setInputQ(e.target.value)}
-              placeholder="Search any album or paste Spotify URL..."
-              className="w-64 rounded-md border border-[#2A2A34] bg-[#16161B] py-2 pl-9 pr-3 text-sm text-[#F3EFE6] sm:w-72"
+              placeholder="Search any album or song..."
+              className="w-64 rounded-full border border-[#242433] bg-[#14141C] py-2 pl-9 pr-4 text-sm text-[#F5F3EE] placeholder-[#8D8A9B] sm:w-80"
             />
           </div>
           <button
             type="submit"
-            className="cursor-pointer whitespace-nowrap rounded-md bg-[#E5A93C] px-4 py-2 text-sm font-semibold text-[#0E0E11] hover:bg-[#EEB752]"
+            className="cursor-pointer whitespace-nowrap rounded-full bg-[#38E08D] px-4 py-2 text-sm font-bold text-[#0A0A0E] hover:bg-[#49EB9B]"
           >
             Search
           </button>
-          {isLiveSearchMode && (
+          {isSearchMode && (
             <button
               type="button"
               onClick={() => {
                 setInputQ('');
                 setSearchParams({});
               }}
-              className="cursor-pointer text-xs font-medium text-[#A6A096] hover:text-[#F3EFE6]"
+              className="cursor-pointer text-xs font-medium text-[#A9A6B3] hover:text-[#F5F3EE]"
             >
               Clear
             </button>
@@ -177,79 +178,116 @@ export function AlbumsPage() {
         </form>
       </div>
 
-      {isLiveSearchMode ? (
+      {isSearchMode ? (
         liveSearching ? (
-          <div className="mt-12 flex items-center justify-center gap-2 text-sm text-[#A6A096]">
-            <Loader2 size={18} className="animate-spin text-[#34C77B]" />
-            Searching live metadata for “{q}”...
+          <div className="mt-12 flex items-center justify-center gap-2 text-sm text-[#A9A6B3]">
+            <Loader2 size={18} className="animate-spin text-[#38E08D]" />
+            Searching for “{q}”...
           </div>
         ) : liveResults.length > 0 ? (
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          <div className="stage-wall mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {liveResults.map((item) => {
-              const busy = importingId === item.externalId;
+              const key = `${item.resultType || 'album'}:${item.externalId}`;
+              const busy = openingId === key;
               return (
-                <button
-                  key={`${item.provider}:${item.externalId}`}
-                  type="button"
-                  disabled={Boolean(importingId)}
-                  onClick={() => handleOpenOrAutoImport(item)}
-                  className="group flex cursor-pointer flex-col rounded-md border border-[#2A2A34] bg-[#16161B] p-2.5 text-left transition hover:border-[#34C77B]/60 hover:bg-[#1C1C23] disabled:opacity-60"
+                <div
+                  key={`${item.provider}:${key}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => !openingId && handleOpenRelease(item)}
+                  onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && !openingId) {
+                      e.preventDefault();
+                      handleOpenRelease(item);
+                    }
+                  }}
+                  className={`stage-tile group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-[#242433] bg-[#14141C] text-left ${
+                    openingId ? 'pointer-events-none opacity-60' : ''
+                  }`}
                 >
-                  <div className="relative aspect-square overflow-hidden rounded-sm border border-[#2A2A34] bg-[#0E0E11]">
+                  <div className="relative aspect-square overflow-hidden bg-[#0A0A0E]">
                     {item.coverImageUrl ? (
                       <img
                         src={item.coverImageUrl}
                         alt={item.title}
                         loading="lazy"
-                        className="block h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        className="block h-full w-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center text-[#767169]">
+                      <div className="flex h-full w-full items-center justify-center text-[#8D8A9B]">
                         <Disc3 size={28} />
                       </div>
                     )}
                   </div>
-                  <div className="mt-2.5 flex flex-1 flex-col justify-between gap-1.5">
+                  <div className="flex flex-1 flex-col justify-between gap-1.5 p-3">
                     <div>
-                      <h3 className="font-display line-clamp-1 text-sm font-semibold text-[#F3EFE6] group-hover:text-[#34C77B]">
+                      <h3 className="font-display line-clamp-1 text-sm font-bold text-[#F5F3EE] group-hover:text-[#FF3D5A]">
                         {item.title}
                       </h3>
-                      <p className="line-clamp-1 text-xs text-[#A6A096]">
+                      <p className="line-clamp-1 text-xs text-[#A9A6B3]">
                         {item.artist} · <span className="font-mono-num">{item.releaseYear}</span>
                       </p>
                     </div>
                     <div className="flex items-center justify-between pt-1 text-[11px]">
-                      <span className="font-mono-num text-[#767169]">
-                        {item.trackCount} tracks
+                      <span className="font-mono-num text-[#8D8A9B]">
+                        {item.resultType === 'song'
+                          ? `Song${item.duration ? ` · ${item.duration}` : ''}`
+                          : `${item.trackCount} tracks`}
                       </span>
-                      <span className="font-semibold text-[#34C77B]">
-                        {busy ? 'Importing...' : item.existingSlug ? 'Open' : 'Import & Rate'}
-                      </span>
+                      <div className="flex items-center gap-1">
+                        <span className="font-bold text-[#38E08D]">
+                          {busy ? 'Opening...' : 'Open'}
+                        </span>
+                        <ItemOptionsMenu target={{ type: 'external', item }} />
+                      </div>
                     </div>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
         ) : (
-          <div className="mt-12 rounded-lg border border-[#2A2A34] bg-[#16161B] p-10 text-center">
-            <p className="font-display text-lg font-semibold text-[#F3EFE6]">
-              No live metadata results found for “{q}”
+          <div className="mt-12 rounded-2xl border border-[#242433] bg-[#14141C] p-10 text-center">
+            <p className="font-display text-lg font-bold text-[#F5F3EE]">
+              No songs or albums found for “{q}”
             </p>
-            <p className="mt-1 text-sm text-[#A6A096]">
-              Check the spelling, or propose a rare release via Submit Album.
+            <p className="mt-1 text-sm text-[#A9A6B3]">
+              Try a different song title, album name, or artist.
             </p>
           </div>
         )
+      ) : !user ? (
+        <div className="mt-12 rounded-2xl border border-[#242433] bg-[#14141C] p-10 text-center">
+          <Disc3 size={32} className="mx-auto text-[#38E08D]" />
+          <h2 className="font-display mt-3 text-xl font-bold text-[#F5F3EE]">
+            Sign in to view your rated catalog
+          </h2>
+          <p className="mt-1.5 text-sm text-[#A9A6B3]">
+            Every song and album you rate or review is collected here, or use the search bar above anytime.
+          </p>
+          <div className="mt-5 flex items-center justify-center gap-3">
+            <Link
+              to="/login"
+              className="rounded-full bg-[#38E08D] px-5 py-2 text-sm font-bold text-[#0A0A0E] hover:bg-[#49EB9B]"
+            >
+              Sign in
+            </Link>
+            <Link
+              to="/register"
+              className="rounded-full bg-[#FF3D5A] px-5 py-2 text-sm font-semibold text-white hover:bg-[#FF556E]"
+            >
+              Sign up
+            </Link>
+          </div>
+        </div>
       ) : (
         <>
-          {/* Filters Bar */}
-          <div className="mt-5 flex flex-wrap items-center gap-3 rounded-md border border-[#2A2A34] bg-[#16161B] p-3">
-            <SlidersHorizontal size={15} className="text-[#E5A93C]" />
+          <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-[#242433] bg-[#14141C] p-3">
+            <SlidersHorizontal size={15} className="text-[#FF3D5A]" />
             <select
               value={genre}
               onChange={(e) => updateParam('genre', e.target.value)}
-              className="rounded border border-[#2A2A34] bg-[#0E0E11] px-3 py-1.5 text-sm text-[#F3EFE6]"
+              className="rounded-lg border border-[#242433] bg-[#0A0A0E] px-3 py-1.5 text-sm text-[#F5F3EE]"
             >
               <option value="all">All Genres</option>
               {(data?.genres ?? []).map((g) => (
@@ -262,7 +300,7 @@ export function AlbumsPage() {
             <select
               value={decade}
               onChange={(e) => updateParam('decade', e.target.value)}
-              className="rounded border border-[#2A2A34] bg-[#0E0E11] px-3 py-1.5 text-sm text-[#F3EFE6]"
+              className="rounded-lg border border-[#242433] bg-[#0A0A0E] px-3 py-1.5 text-sm text-[#F5F3EE]"
             >
               <option value="">All Decades</option>
               {DECADES.map((d) => (
@@ -275,13 +313,11 @@ export function AlbumsPage() {
             <select
               value={sort}
               onChange={(e) => updateParam('sort', e.target.value)}
-              className="rounded border border-[#2A2A34] bg-[#0E0E11] px-3 py-1.5 text-sm text-[#F3EFE6]"
+              className="rounded-lg border border-[#242433] bg-[#0A0A0E] px-3 py-1.5 text-sm text-[#F5F3EE]"
             >
               <option value="weighted">Highest Rated</option>
-              <option value="critic">Critic Score</option>
-              <option value="audience">Audience Score</option>
               <option value="popular">Most Rated</option>
-              <option value="recent">Recently Imported</option>
+              <option value="recent">Recently Rated</option>
               <option value="year_desc">Release Year (Newest)</option>
               <option value="year_asc">Release Year (Oldest)</option>
               <option value="title">Title (A–Z)</option>
@@ -291,7 +327,7 @@ export function AlbumsPage() {
               <button
                 type="button"
                 onClick={() => setSearchParams({})}
-                className="ml-auto cursor-pointer text-xs font-medium text-[#E5A93C] hover:underline"
+                className="ml-auto cursor-pointer text-xs font-semibold text-[#FF3D5A] hover:underline"
               >
                 Reset filters
               </button>
@@ -299,17 +335,17 @@ export function AlbumsPage() {
           </div>
 
           {loading ? (
-            <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-              {Array.from({ length: 6 }).map((_, i) => (
+            <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {Array.from({ length: 10 }).map((_, i) => (
                 <div
                   key={i}
-                  className="aspect-[3/4] animate-pulse rounded-md border border-[#2A2A34] bg-[#16161B]"
+                  className="aspect-[3/4] animate-pulse rounded-xl border border-[#242433] bg-[#14141C]"
                 />
               ))}
             </div>
           ) : data && data.items.length > 0 ? (
             <>
-              <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              <div className="stage-wall mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 {data.items.map((album) => (
                   <AlbumCard key={album._id} album={album} />
                 ))}
@@ -321,18 +357,18 @@ export function AlbumsPage() {
                     type="button"
                     disabled={page <= 1}
                     onClick={() => updateParam('page', String(page - 1))}
-                    className="cursor-pointer rounded border border-[#2A2A34] bg-[#16161B] px-3.5 py-1.5 text-sm text-[#F3EFE6] disabled:opacity-40"
+                    className="cursor-pointer rounded-full border border-[#242433] bg-[#14141C] px-4 py-1.5 text-sm text-[#F5F3EE] disabled:opacity-40"
                   >
                     Previous
                   </button>
-                  <span className="font-mono-num px-3 text-sm text-[#A6A096]">
+                  <span className="font-mono-num px-3 text-sm text-[#A9A6B3]">
                     Page {data.page} of {data.totalPages}
                   </span>
                   <button
                     type="button"
                     disabled={page >= data.totalPages}
                     onClick={() => updateParam('page', String(page + 1))}
-                    className="cursor-pointer rounded border border-[#2A2A34] bg-[#16161B] px-3.5 py-1.5 text-sm text-[#F3EFE6] disabled:opacity-40"
+                    className="cursor-pointer rounded-full border border-[#242433] bg-[#14141C] px-4 py-1.5 text-sm text-[#F5F3EE] disabled:opacity-40"
                   >
                     Next
                   </button>
@@ -340,13 +376,13 @@ export function AlbumsPage() {
               )}
             </>
           ) : (
-            <div className="mt-12 rounded-lg border border-[#2A2A34] bg-[#16161B] p-10 text-center">
-              <Disc3 size={30} className="mx-auto text-[#34C77B]" />
-              <p className="font-display mt-3 text-lg font-semibold text-[#F3EFE6]">
-                No albums imported yet
+            <div className="mt-12 rounded-2xl border border-[#242433] bg-[#14141C] p-10 text-center">
+              <Disc3 size={30} className="mx-auto text-[#38E08D]" />
+              <p className="font-display mt-3 text-lg font-bold text-[#F5F3EE]">
+                No rated songs or albums yet
               </p>
-              <p className="mt-1 text-sm text-[#A6A096]">
-                Use the live search bar above to find any album — it will import automatically with cover art, songs, and durations.
+              <p className="mt-1 text-sm text-[#A9A6B3]">
+                Search above or pick a song from Global Top 50 to publish your first rating or review.
               </p>
             </div>
           )}

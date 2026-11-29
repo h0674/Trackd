@@ -45,7 +45,7 @@ const ReviewSchema = new Schema<IReview>(
     },
     authorRoleSnapshot: {
       type: String,
-      enum: ['user', 'critic', 'moderator'],
+      enum: ['user', 'moderator'],
       required: true,
       index: true,
     },

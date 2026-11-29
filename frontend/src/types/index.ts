@@ -1,4 +1,4 @@
-export type UserRole = 'user' | 'critic' | 'moderator';
+export type UserRole = 'user' | 'moderator';
 
 export type CoverMotif =
   | 'bauhaus'
@@ -33,20 +33,13 @@ export interface TrackItem {
 export interface HistogramBucket {
   rating: number;
   all: number;
-  critics: number;
-  audience: number;
 }
 
 export interface AlbumStats {
-  criticScore: number | null;
-  criticAvgStars: number | null;
-  criticCount: number;
-  audienceScore: number | null;
-  audienceAvgStars: number | null;
-  audienceCount: number;
+  userScore: number | null;
+  audienceScore?: number | null;
   overallAvgStars: number | null;
   totalRatings: number;
-  scoreSpread: number | null;
   histogram: HistogramBucket[];
 }
 
@@ -58,6 +51,7 @@ export interface AlbumSummary {
   releaseYear: number;
   label?: string;
   runtimeMinutes?: number;
+  releaseType?: 'album' | 'song';
   genres: string[];
   secondaryGenres?: string[];
   description?: string;
@@ -66,8 +60,11 @@ export interface AlbumSummary {
   coverImageUrl?: string;
   spotifyId?: string;
   spotifyUrl?: string;
+  appleMusicUrl?: string;
   externalSource?: 'spotify' | 'itunes' | 'seed' | 'community';
   stats: AlbumStats;
+  viewerRating?: number;
+  viewerReviewText?: string;
 }
 
 export interface UserSummary {
@@ -76,7 +73,6 @@ export interface UserSummary {
   displayName: string;
   bio?: string;
   role: UserRole;
-  criticPublication?: string;
   avatarColor: string;
   topFourAlbums?: AlbumSummary[];
   followersCount?: number;
@@ -194,18 +190,22 @@ export interface SubmissionDoc {
   createdAt: string;
 }
 
-export type MetadataProvider = 'spotify' | 'itunes';
+export type MetadataProvider = 'spotify' | 'itunes' | 'deezer';
 
 export interface ExternalAlbumSearchItem {
   provider: MetadataProvider;
+  resultType?: 'album' | 'song';
   externalId: string;
   title: string;
   artist: string;
   releaseYear: number;
   coverImageUrl: string;
   trackCount: number;
+  duration?: string;
   spotifyId?: string;
   spotifyUrl?: string;
+  appleMusicUrl?: string;
+  deezerUrl?: string;
   existingSlug?: string;
   existingAlbumId?: string;
 }
@@ -227,4 +227,24 @@ export interface ExternalAlbumDetail {
   coverImageUrl: string;
   spotifyId?: string;
   spotifyUrl?: string;
+  appleMusicUrl?: string;
+  releaseType?: 'album' | 'song';
+}
+
+export interface GlobalChartSong {
+  rank: number;
+  trackId: string;
+  collectionId?: string;
+  title: string;
+  artist: string;
+  releaseDate: string;
+  releaseYear: number;
+  genres: string[];
+  coverImageUrl: string;
+  appleMusicUrl: string;
+  existingSlug?: string;
+  existingAlbumId?: string;
+  userScore?: number | null;
+  avgStars?: number | null;
+  totalRatings?: number;
 }

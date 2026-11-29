@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Manrope:wght@400;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{width:1440px;height:900px;overflow:hidden;background:#111214;color:#F4F4F0;font-family:'Manrope',sans-serif}
+  header{height:60px;background:#1A1C20;border-bottom:2px solid #F0A500;display:flex;align-items:center;justify-content:space-between;padding:0 44px}
+  .brand{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:700;letter-spacing:.08em}
+  nav{display:flex;gap:24px;font-family:'JetBrains Mono',monospace;font-size:12px;text-transform:uppercase;color:#B8BCC4}
+  .cta{background:#F0A500;color:#111214;padding:8px 16px;font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;letter-spacing:.05em}
+  main{max-width:1340px;margin:0 auto;padding:32px 44px;display:grid;gap:28px}
+  .search-bar{display:grid;grid-template-columns:1fr 180px;gap:12px;background:#1A1C20;border:1px solid #2A2E35;padding:12px}
+  .input{background:#0D0E10;border:1px solid #2A2E35;padding:12px 14px;font-family:'JetBrains Mono',monospace;font-size:14px;color:#B8BCC4}
+  .btn{background:#2FC97B;color:#111214;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;letter-spacing:.06em}
+  .board{border:1px solid #2A2E35;background:#16181C}
+  .row{display:grid;grid-template-columns:70px 56px 1fr 160px 120px 120px 90px;align-items:center;border-bottom:1px solid #2A2E35;padding:14px 18px;gap:16px}
+  .head{background:#0D0E10;font-family:'JetBrains Mono',monospace;font-size:11px;color:#8D939E;text-transform:uppercase}
+  .rank{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:700;color:#F0A500}
+  .flap{background:#0D0E10;border:1px solid #2A2E35;padding:6px 10px;font-family:'JetBrains Mono',monospace;font-size:13px;text-align:center}
+  .lamp-a{color:#F0A500}.lamp-b{color:#2FC97B}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">TRACKD // DEPARTURES</div>
+    <nav><span>Discover</span><span>Charts</span><span>Diary</span><span>Lists</span><span>Community</span></nav>
+    <div class="cta">+ LOG LISTEN</div>
+  </header>
+  <main>
+    <div class="search-bar">
+      <div class="input">SEARCH LIVE METADATA OR PASTE SPOTIFY ALBUM URL...</div>
+      <div class="btn">IMPORT ALBUM</div>
+    </div>
+    <section class="board">
+      <div class="row head"><span>RNK</span><span>CVR</span><span>RELEASE / ARTIST</span><span>GENRE</span><span>CRITIC</span><span>AUDIENCE</span><span>WEIGHTED</span></div>
+      <div class="row"><div class="rank">01</div><div style="width:48px;height:48px;background:#263954"></div><div><div style="font-weight:600">KIND OF BLUE</div><div style="font-size:12px;color:#9BA1AB">Miles Davis · 1959</div></div><div class="flap">JAZZ</div><div class="flap lamp-a">94</div><div class="flap lamp-b">96</div><div class="flap">95.2</div></div>
+      <div class="row"><div class="rank">02</div><div style="width:48px;height:48px;background:#3D2632"></div><div><div style="font-weight:600">LOVELESS</div><div style="font-size:12px;color:#9BA1AB">My Bloody Valentine · 1991</div></div><div class="flap">SHOEGAZE</div><div class="flap lamp-a">95</div><div class="flap lamp-b">93</div><div class="flap">93.8</div></div>
+      <div class="row"><div class="rank">03</div><div style="width:48px;height:48px;background:#223D32"></div><div><div style="font-weight:600">TO PIMP A BUTTERFLY</div><div style="font-size:12px;color:#9BA1AB">Kendrick Lamar · 2015</div></div><div class="flap">HIP-HOP</div><div class="flap lamp-a">96</div><div class="flap lamp-b">94</div><div class="flap">94.8</div></div>
+      <div class="row"><div class="rank">04</div><div style="width:48px;height:48px;background:#3B3422"></div><div><div style="font-weight:600">IN RAINBOWS</div><div style="font-size:12px;color:#9BA1AB">Radiohead · 2007</div></div><div class="flap">INDIE ROCK</div><div class="flap lamp-a">91</div><div class="flap lamp-b">95</div><div class="flap">93.4</div></div>
+    </section>
+  </main>
+</body>
+</html>

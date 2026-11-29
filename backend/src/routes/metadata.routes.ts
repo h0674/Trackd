@@ -5,6 +5,7 @@ import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import { generateUniqueSlug } from '../utils/slug.js';
 import {
   fetchExternalAlbumDetails,
+  fetchItunesSongDetails,
   getMetadataProviderStatus,
   searchExternalAlbums,
 } from '../services/musicMetadata.service.js';
@@ -91,6 +92,10 @@ router.post('/import', optionalAuth, async (req, res) => {
       existing.spotifyId = details.spotifyId;
       changed = true;
     }
+    if (!existing.appleMusicUrl && details.appleMusicUrl) {
+      existing.appleMusicUrl = details.appleMusicUrl;
+      changed = true;
+    }
     if (!existing.externalId) {
       existing.externalId = details.compositeExternalId;
       changed = true;
@@ -122,8 +127,111 @@ router.post('/import', optionalAuth, async (req, res) => {
     coverImageUrl: details.coverImageUrl || undefined,
     spotifyId: details.spotifyId,
     spotifyUrl: details.spotifyUrl,
+    appleMusicUrl: details.appleMusicUrl,
+    releaseType: details.releaseType || 'album',
     externalId: details.compositeExternalId,
     externalSource: details.provider,
+    submittedBy: req.currentUser?._id,
+  });
+
+  res.status(201).json({ album: created, created: true });
+});
+
+const importSongSchema = z.object({
+  trackId: z.string().trim().min(1).max(120),
+  title: z.string().trim().max(200).optional(),
+  artist: z.string().trim().max(200).optional(),
+  coverImageUrl: z.string().trim().optional(),
+  appleMusicUrl: z.string().trim().optional(),
+  genres: z.array(z.string()).optional(),
+  releaseYear: z.coerce.number().int().optional(),
+  duration: z.string().trim().max(16).optional(),
+});
+
+router.post('/import-song', optionalAuth, async (req, res) => {
+  const parsed = importSongSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid song import payload' });
+    return;
+  }
+
+  const {
+    trackId,
+    title,
+    artist,
+    coverImageUrl,
+    appleMusicUrl,
+    genres,
+    releaseYear,
+    duration,
+  } = parsed.data;
+  const compositeId = trackId.startsWith('deezer:')
+    ? trackId
+    : `itunes-song:${trackId}`;
+
+  let existing = await Album.findOne({ externalId: compositeId });
+  if (existing) {
+    res.json({ album: existing, created: false });
+    return;
+  }
+
+  const details = await fetchItunesSongDetails(trackId, {
+    title,
+    artist,
+    coverImageUrl,
+    appleMusicUrl,
+    genres,
+    releaseYear,
+    duration,
+  });
+
+  const titleRx = new RegExp(
+    `^${details.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
+    'i'
+  );
+  const artistRx = new RegExp(
+    `^${details.artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
+    'i'
+  );
+  existing = await Album.findOne({ title: titleRx, artist: artistRx });
+
+  if (existing) {
+    let changed = false;
+    if (!existing.coverImageUrl && details.coverImageUrl) {
+      existing.coverImageUrl = details.coverImageUrl;
+      changed = true;
+    }
+    if (!existing.appleMusicUrl && details.appleMusicUrl) {
+      existing.appleMusicUrl = details.appleMusicUrl;
+      changed = true;
+    }
+    if (!existing.externalId) {
+      existing.externalId = details.compositeExternalId;
+      changed = true;
+    }
+    if (changed) await existing.save();
+    res.json({ album: existing, created: false });
+    return;
+  }
+
+  const slug = await generateUniqueSlug(Album, `${details.title}-${details.artist}`);
+  const created = await Album.create({
+    slug,
+    title: details.title,
+    artist: details.artist,
+    releaseYear: details.releaseYear,
+    label: details.label,
+    runtimeMinutes: details.runtimeMinutes,
+    genres: details.genres,
+    secondaryGenres: details.secondaryGenres,
+    description: details.description,
+    tracklist: details.tracklist,
+    coverArt: details.coverArt,
+    coverImageUrl: details.coverImageUrl || undefined,
+    appleMusicUrl: details.appleMusicUrl || undefined,
+    releaseType: 'song',
+    externalId: details.compositeExternalId,
+    externalSource: 'itunes',
     submittedBy: req.currentUser?._id,
   });
 
@@ -161,6 +269,7 @@ router.post('/enrich/:slug', requireAuth, async (req, res) => {
   if (details.runtimeMinutes > 0) album.runtimeMinutes = details.runtimeMinutes;
   if (details.spotifyId) album.spotifyId = details.spotifyId;
   if (details.spotifyUrl) album.spotifyUrl = details.spotifyUrl;
+  if (details.appleMusicUrl) album.appleMusicUrl = details.appleMusicUrl;
   if (!album.externalId) album.externalId = details.compositeExternalId;
 
   await album.save();

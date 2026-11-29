@@ -5,13 +5,13 @@ import { Review } from '../models/Review.js';
 import { DiaryEntry } from '../models/DiaryEntry.js';
 import { AlbumList } from '../models/AlbumList.js';
 import { AlbumSubmission } from '../models/AlbumSubmission.js';
+import { recomputeAllAlbumStats } from '../services/albumStats.service.js';
 
 interface DemoAccountSpec {
   username: string;
   email: string;
   displayName: string;
   role: UserRole;
-  criticPublication?: string;
   bio: string;
   avatarColor: string;
 }
@@ -22,25 +22,24 @@ const DEMO_ACCOUNTS: DemoAccountSpec[] = [
     email: 'admin@trackd.fm',
     displayName: 'Elena Rostova',
     role: 'moderator',
-    bio: 'Catalog Moderator managing community album requests and Verified Critic credentials.',
-    avatarColor: '#E5A93C',
+    bio: 'Catalog Moderator keeping Trackd releases and metadata sharp.',
+    avatarColor: '#F5B82E',
   },
   {
-    username: 'marcus_pitch',
-    email: 'marcus@trackd.fm',
-    displayName: 'Marcus Vance',
-    role: 'critic',
-    criticPublication: 'The Pitchline',
-    bio: 'Verified Critic at The Pitchline.',
-    avatarColor: '#E5A93C',
+    username: 'alex_crates',
+    email: 'alex@trackd.fm',
+    displayName: 'Alex Rivera',
+    role: 'user',
+    bio: 'Listener rating new drops, synth-pop, and late-night records.',
+    avatarColor: '#FF3D5A',
   },
   {
     username: 'maya_vinyl',
     email: 'maya@trackd.fm',
     displayName: 'Maya Chen',
     role: 'user',
-    bio: 'Listener logging daily spins, rating albums, and curating lists.',
-    avatarColor: '#34C77B',
+    bio: 'Listener logging daily spins, rating songs & albums, and curating lists.',
+    avatarColor: '#38E08D',
   },
 ];
 
@@ -65,6 +64,18 @@ export async function seedDemoUsers(forceReset = false): Promise<SeedSummary> {
     ]);
   }
 
+  // Migrate any legacy critic accounts from prior runs into standard user accounts
+  await Promise.all([
+    User.updateMany(
+      { role: { $nin: ['user', 'moderator'] } },
+      { $set: { role: 'user' }, $unset: { criticPublication: '' } }
+    ),
+    Review.updateMany(
+      { authorRoleSnapshot: { $nin: ['user', 'moderator'] } },
+      { $set: { authorRoleSnapshot: 'user' } }
+    ),
+  ]);
+
   const passwordHash = await bcrypt.hash('Password123!', 10);
   let createdCount = 0;
 
@@ -78,12 +89,15 @@ export async function seedDemoUsers(forceReset = false): Promise<SeedSummary> {
         displayName: spec.displayName,
         bio: spec.bio,
         role: spec.role,
-        criticPublication: spec.criticPublication,
         avatarColor: spec.avatarColor,
         topFourAlbums: [],
       });
       createdCount += 1;
     }
+  }
+
+  if (!forceReset) {
+    await recomputeAllAlbumStats();
   }
 
   const totalUsers = await User.countDocuments();

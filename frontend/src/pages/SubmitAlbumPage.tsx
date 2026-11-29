@@ -39,12 +39,11 @@ export function SubmitAlbumPage() {
   const [description, setDescription] = useState('');
   const [submissionNotes, setSubmissionNotes] = useState('');
 
-  const [primaryColor, setPrimaryColor] = useState('#131826');
-  const [secondaryColor, setSecondaryColor] = useState('#243554');
-  const [accentColor, setAccentColor] = useState('#E5A93C');
+  const [primaryColor, setPrimaryColor] = useState('#14141C');
+  const [secondaryColor, setSecondaryColor] = useState('#242433');
+  const [accentColor, setAccentColor] = useState('#FF3D5A');
   const [motif, setMotif] = useState<CoverMotif>('swiss-grid');
 
-  // External metadata autofill state
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [spotifyId, setSpotifyId] = useState('');
   const [spotifyUrl, setSpotifyUrl] = useState('');
@@ -131,7 +130,7 @@ export function SubmitAlbumPage() {
       setSpotifyId(alb.spotifyId || '');
       setSpotifyUrl(alb.spotifyUrl || '');
       setExternalId(alb.compositeExternalId);
-      setExternalSource(alb.provider);
+      setExternalSource(alb.provider === 'spotify' ? 'spotify' : 'itunes');
       setAutofillResults([]);
       toast.success(
         `Autofilled "${alb.title}" with ${alb.tracklist.length} tracks & cover art`
@@ -217,15 +216,15 @@ export function SubmitAlbumPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <h1 className="font-display text-2xl font-bold text-[#F3EFE6]">
+        <h1 className="font-display text-2xl font-bold text-[#F5F3EE]">
           Submit an Album to the Catalog
         </h1>
-        <p className="mt-2 text-sm text-[#A6A096]">
+        <p className="mt-2 text-sm text-[#A9A6B3]">
           Sign in to propose missing albums to Trackd’s catalog moderators.
         </p>
         <Link
           to="/login"
-          className="mt-5 inline-block rounded-md bg-[#E5A93C] px-5 py-2.5 text-sm font-semibold text-[#0E0E11]"
+          className="mt-5 inline-block rounded-full bg-[#FF3D5A] px-6 py-2.5 text-sm font-bold text-[#0A0A0E] hover:bg-[#FF556E]"
         >
           Sign In
         </Link>
@@ -235,24 +234,24 @@ export function SubmitAlbumPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6">
-      <div className="border-b border-[#2A2A34] pb-5">
-        <h1 className="font-display text-3xl font-bold text-[#F3EFE6]">
+      <div className="border-b border-[#242433] pb-5">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#F5F3EE]">
           Submit an Album Request
         </h1>
-        <p className="mt-1 text-sm text-[#A6A096]">
+        <p className="mt-1 text-sm text-[#A9A6B3]">
           Search from the Discover or Catalog bar to import releases automatically, or use this form to submit rare/unlisted pressings for moderator review.
         </p>
       </div>
 
       {/* Autofill Bar */}
-      <section className="rounded-lg border border-[#34C77B]/40 bg-[#16161B] p-5">
+      <section className="rounded-2xl border border-[#38E08D]/40 bg-[#14141C] p-5">
         <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
           <div>
-            <h2 className="font-display flex items-center gap-2 text-base font-bold text-[#F3EFE6]">
-              <Sparkles size={16} className="text-[#34C77B]" />
+            <h2 className="font-display flex items-center gap-2 text-base font-bold text-[#F5F3EE]">
+              <Sparkles size={16} className="text-[#38E08D]" />
               Autofill from Spotify / Live Metadata
             </h2>
-            <p className="text-xs text-[#A6A096]">
+            <p className="text-xs text-[#A9A6B3]">
               Search by album &amp; artist or paste a Spotify album link ({autofillProvider} active)
             </p>
           </div>
@@ -260,20 +259,20 @@ export function SubmitAlbumPage() {
             <div className="relative">
               <Search
                 size={14}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#767169]"
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#38E08D]"
               />
               <input
                 type="text"
                 value={autofillQuery}
                 onChange={(e) => setAutofillQuery(e.target.value)}
                 placeholder="e.g. Currents Tame Impala"
-                className="w-64 rounded-md border border-[#2A2A34] bg-[#0E0E11] py-2 pl-9 pr-3 text-sm text-[#F3EFE6]"
+                className="w-64 rounded-full border border-[#2F2F42] bg-[#0A0A0E] py-2 pl-9 pr-4 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={autofillSearching}
-              className="cursor-pointer whitespace-nowrap rounded-md bg-[#34C77B] px-4 py-2 text-sm font-semibold text-[#0E0E11] hover:bg-[#3FD688] disabled:opacity-50"
+              className="cursor-pointer whitespace-nowrap rounded-full bg-[#38E08D] px-4 py-2 text-sm font-bold text-[#0A0A0E] hover:bg-[#49EB9B] disabled:opacity-50"
             >
               {autofillSearching ? 'Searching...' : 'Find Album'}
             </button>
@@ -288,26 +287,26 @@ export function SubmitAlbumPage() {
                 type="button"
                 disabled={autofillLoadingId === item.externalId}
                 onClick={() => handlePickAutofill(item)}
-                className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-[#2A2A34] bg-[#0E0E11] p-2.5 text-left hover:border-[#34C77B]"
+                className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-[#0A0A0E] p-3 text-left transition hover:bg-[#1C1C28]"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   {item.coverImageUrl && (
                     <img
                       src={item.coverImageUrl}
                       alt={item.title}
-                      className="h-12 w-12 shrink-0 rounded-sm border border-[#2A2A34] object-cover"
+                      className="h-12 w-12 shrink-0 rounded-md border border-[#242433] object-cover"
                     />
                   )}
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-[#F3EFE6]">
+                    <p className="truncate text-xs font-semibold text-[#F5F3EE]">
                       {item.title}
                     </p>
-                    <p className="truncate text-[11px] text-[#A6A096]">
+                    <p className="truncate text-[11px] text-[#A9A6B3]">
                       {item.artist} · {item.releaseYear} · {item.trackCount} tracks
                     </p>
                   </div>
                 </div>
-                <span className="shrink-0 text-[11px] font-semibold text-[#34C77B]">
+                <span className="shrink-0 text-[11px] font-semibold text-[#38E08D]">
                   {autofillLoadingId === item.externalId ? (
                     <Loader2 size={14} className="animate-spin" />
                   ) : (
@@ -321,10 +320,10 @@ export function SubmitAlbumPage() {
       </section>
 
       <form onSubmit={handleSubmit} className="grid gap-8 lg:grid-cols-12">
-        <div className="space-y-5 rounded-lg border border-[#2A2A34] bg-[#16161B] p-6 lg:col-span-8">
+        <div className="space-y-5 rounded-2xl border border-[#242433] bg-[#14141C] p-6 lg:col-span-8">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#A6A096]">
+              <label className="mb-1.5 block text-xs font-semibold text-[#A9A6B3]">
                 Album Title
               </label>
               <input
@@ -333,11 +332,11 @@ export function SubmitAlbumPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Geogaddi"
-                className="w-full rounded-md border border-[#2A2A34] bg-[#0E0E11] px-3 py-2 text-sm text-[#F3EFE6]"
+                className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#A6A096]">
+              <label className="mb-1.5 block text-xs font-semibold text-[#A9A6B3]">
                 Artist
               </label>
               <input
@@ -346,14 +345,14 @@ export function SubmitAlbumPage() {
                 value={artist}
                 onChange={(e) => setArtist(e.target.value)}
                 placeholder="e.g. Boards of Canada"
-                className="w-full rounded-md border border-[#2A2A34] bg-[#0E0E11] px-3 py-2 text-sm text-[#F3EFE6]"
+                className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#A6A096]">
+              <label className="mb-1.5 block text-xs font-semibold text-[#A9A6B3]">
                 Release Year
               </label>
               <input
@@ -363,11 +362,11 @@ export function SubmitAlbumPage() {
                 max={2030}
                 value={releaseYear}
                 onChange={(e) => setReleaseYear(Number(e.target.value))}
-                className="font-mono-num w-full rounded-md border border-[#2A2A34] bg-[#0E0E11] px-3 py-2 text-sm text-[#F3EFE6]"
+                className="font-mono-num w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2 text-sm text-[#F5F3EE] focus:border-[#FF3D5A] focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#A6A096]">
+              <label className="mb-1.5 block text-xs font-semibold text-[#A9A6B3]">
                 Record Label
               </label>
               <input
@@ -376,11 +375,11 @@ export function SubmitAlbumPage() {
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="e.g. Warp"
-                className="w-full rounded-md border border-[#2A2A34] bg-[#0E0E11] px-3 py-2 text-sm text-[#F3EFE6]"
+                className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#A6A096]">
+              <label className="mb-1.5 block text-xs font-semibold text-[#A9A6B3]">
                 Runtime (minutes)
               </label>
               <input
@@ -390,13 +389,13 @@ export function SubmitAlbumPage() {
                 max={400}
                 value={runtimeMinutes}
                 onChange={(e) => setRuntimeMinutes(Number(e.target.value))}
-                className="font-mono-num w-full rounded-md border border-[#2A2A34] bg-[#0E0E11] px-3 py-2 text-sm text-[#F3EFE6]"
+                className="font-mono-num w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2 text-sm text-[#F5F3EE] focus:border-[#FF3D5A] focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-2 block text-xs font-medium text-[#A6A096]">
+            <label className="mb-2 block text-xs font-semibold text-[#A9A6B3]">
               Primary Genres (1 to 3)
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -407,10 +406,10 @@ export function SubmitAlbumPage() {
                     key={g}
                     type="button"
                     onClick={() => toggleGenre(g)}
-                    className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium ${
+                    className={`cursor-pointer rounded-full px-3.5 py-1 text-xs font-medium transition ${
                       active
-                        ? 'bg-[#E5A93C] font-semibold text-[#0E0E11]'
-                        : 'border border-[#2A2A34] bg-[#0E0E11] text-[#A6A096]'
+                        ? 'bg-[#FF3D5A] font-bold text-[#0A0A0E]'
+                        : 'border border-[#242433] bg-[#0A0A0E] text-[#A9A6B3] hover:text-[#F5F3EE]'
                     }`}
                   >
                     {g}
@@ -421,7 +420,7 @@ export function SubmitAlbumPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#A6A096]">
+            <label className="mb-1.5 block text-xs font-semibold text-[#A9A6B3]">
               Catalog Editorial Summary
             </label>
             <textarea
@@ -431,14 +430,14 @@ export function SubmitAlbumPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Concise description of the album's sound, context, and production..."
-              className="w-full rounded-md border border-[#2A2A34] bg-[#0E0E11] px-3 py-2 text-sm text-[#F3EFE6]"
+              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
             />
           </div>
 
           {/* Dynamic Tracklist Builder */}
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <label className="text-xs font-medium text-[#A6A096]">
+              <label className="text-xs font-semibold text-[#A9A6B3]">
                 Tracklist ({tracklist.length} tracks)
               </label>
               <button
@@ -454,7 +453,7 @@ export function SubmitAlbumPage() {
                     },
                   ])
                 }
-                className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#34C77B] hover:underline"
+                className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[#38E08D] hover:underline"
               >
                 <Plus size={13} /> Add Track
               </button>
@@ -462,7 +461,7 @@ export function SubmitAlbumPage() {
             <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
               {tracklist.map((tr, idx) => (
                 <div key={idx} className="flex items-center gap-2">
-                  <span className="font-mono-num w-6 text-xs text-[#767169]">
+                  <span className="font-mono-num w-6 text-xs text-[#8D8A9B]">
                     {idx + 1}.
                   </span>
                   <input
@@ -476,7 +475,7 @@ export function SubmitAlbumPage() {
                       );
                     }}
                     placeholder="Track title"
-                    className="flex-1 rounded border border-[#2A2A34] bg-[#0E0E11] px-2.5 py-1.5 text-xs text-[#F3EFE6]"
+                    className="flex-1 rounded-lg border border-[#2F2F42] bg-[#0A0A0E] px-3 py-1.5 text-xs text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
                   />
                   <input
                     type="text"
@@ -489,9 +488,9 @@ export function SubmitAlbumPage() {
                         )
                       );
                     }}
-                    className="font-mono-num w-16 rounded border border-[#2A2A34] bg-[#0E0E11] px-2 py-1.5 text-xs text-[#F3EFE6]"
+                    className="font-mono-num w-16 rounded-lg border border-[#2F2F42] bg-[#0A0A0E] px-2 py-1.5 text-xs text-[#F5F3EE] focus:border-[#FF3D5A] focus:outline-none"
                   />
-                  <label className="flex cursor-pointer items-center gap-1 text-[11px] text-[#A6A096]">
+                  <label className="flex cursor-pointer items-center gap-1 text-[11px] text-[#A9A6B3]">
                     <input
                       type="checkbox"
                       checked={tr.isHighlight}
@@ -503,7 +502,7 @@ export function SubmitAlbumPage() {
                           )
                         );
                       }}
-                      className="accent-[#E5A93C]"
+                      className="accent-[#FF3D5A]"
                     />
                     Peak
                   </label>
@@ -513,7 +512,8 @@ export function SubmitAlbumPage() {
                       onClick={() =>
                         setTracklist((prev) => prev.filter((_, i) => i !== idx))
                       }
-                      className="cursor-pointer text-[#767169] hover:text-[#E05252]"
+                      aria-label="Remove track"
+                      className="cursor-pointer text-[#8D8A9B] hover:text-[#FF3D5A]"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -524,7 +524,7 @@ export function SubmitAlbumPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#A6A096]">
+            <label className="mb-1.5 block text-xs font-semibold text-[#A9A6B3]">
               Note for Moderators (optional)
             </label>
             <input
@@ -532,14 +532,14 @@ export function SubmitAlbumPage() {
               value={submissionNotes}
               onChange={(e) => setSubmissionNotes(e.target.value)}
               placeholder="Why this album belongs in the catalog..."
-              className="w-full rounded-md border border-[#2A2A34] bg-[#0E0E11] px-3 py-2 text-sm text-[#F3EFE6]"
+              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-[#E5A93C] px-5 py-2.5 text-sm font-semibold text-[#0E0E11] hover:bg-[#EEB752] disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#FF3D5A] px-6 py-2.5 text-sm font-bold text-[#0A0A0E] hover:bg-[#FF556E] disabled:opacity-50"
           >
             <Send size={15} />
             {submitting ? 'Submitting...' : 'Submit to Moderator Queue'}
@@ -548,16 +548,16 @@ export function SubmitAlbumPage() {
 
         {/* Live Sleeve & Cover Preview */}
         <aside className="space-y-5 lg:col-span-4">
-          <div className="rounded-lg border border-[#2A2A34] bg-[#16161B] p-5">
+          <div className="rounded-2xl border border-[#242433] bg-[#14141C] p-5">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-[#F3EFE6]">
+              <h2 className="font-display text-lg font-bold text-[#F5F3EE]">
                 Cover Preview
               </h2>
               {coverImageUrl && (
                 <button
                   type="button"
                   onClick={() => setCoverImageUrl('')}
-                  className="cursor-pointer text-xs text-[#A6A096] hover:text-[#E05252]"
+                  className="cursor-pointer text-xs text-[#A9A6B3] hover:text-[#FF3D5A]"
                 >
                   Use generative sleeve
                 </button>
@@ -582,13 +582,13 @@ export function SubmitAlbumPage() {
             {!coverImageUrl && (
               <div className="mt-4 space-y-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#A6A096]">
+                  <label className="mb-1 block text-xs font-semibold text-[#A9A6B3]">
                     Graphic Motif
                   </label>
                   <select
                     value={motif}
                     onChange={(e) => setMotif(e.target.value as CoverMotif)}
-                    className="w-full rounded border border-[#2A2A34] bg-[#0E0E11] px-2.5 py-1.5 text-xs text-[#F3EFE6]"
+                    className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3 py-1.5 text-xs text-[#F5F3EE]"
                   >
                     {motifsList.map((m) => (
                       <option key={m} value={m}>
@@ -600,30 +600,30 @@ export function SubmitAlbumPage() {
 
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   <label className="block">
-                    <span className="mb-1 block text-[#A6A096]">Base</span>
+                    <span className="mb-1 block text-[#A9A6B3]">Base</span>
                     <input
                       type="color"
                       value={primaryColor}
                       onChange={(e) => setPrimaryColor(e.target.value)}
-                      className="h-8 w-full cursor-pointer rounded border border-[#2A2A34] bg-[#0E0E11]"
+                      className="h-8 w-full cursor-pointer rounded-lg border border-[#2F2F42] bg-[#0A0A0E]"
                     />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block text-[#A6A096]">Layer</span>
+                    <span className="mb-1 block text-[#A9A6B3]">Layer</span>
                     <input
                       type="color"
                       value={secondaryColor}
                       onChange={(e) => setSecondaryColor(e.target.value)}
-                      className="h-8 w-full cursor-pointer rounded border border-[#2A2A34] bg-[#0E0E11]"
+                      className="h-8 w-full cursor-pointer rounded-lg border border-[#2F2F42] bg-[#0A0A0E]"
                     />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block text-[#A6A096]">Accent</span>
+                    <span className="mb-1 block text-[#A9A6B3]">Accent</span>
                     <input
                       type="color"
                       value={accentColor}
                       onChange={(e) => setAccentColor(e.target.value)}
-                      className="h-8 w-full cursor-pointer rounded border border-[#2A2A34] bg-[#0E0E11]"
+                      className="h-8 w-full cursor-pointer rounded-lg border border-[#2F2F42] bg-[#0A0A0E]"
                     />
                   </label>
                 </div>
@@ -636,43 +636,43 @@ export function SubmitAlbumPage() {
       {/* Personal Submissions Tracker */}
       {mySubmissions.length > 0 && (
         <section>
-          <h2 className="font-display mb-3 text-xl font-bold text-[#F3EFE6]">
+          <h2 className="font-display mb-3 text-xl font-bold text-[#F5F3EE]">
             Your Submissions ({mySubmissions.length})
           </h2>
           <div className="space-y-2.5">
             {mySubmissions.map((sub) => (
               <div
                 key={sub._id}
-                className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#2A2A34] bg-[#16161B] p-4"
+                className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#242433] bg-[#14141C] p-4"
               >
                 <div>
-                  <h3 className="font-display text-base font-semibold text-[#F3EFE6]">
+                  <h3 className="font-display text-base font-bold text-[#F5F3EE]">
                     {sub.title}{' '}
-                    <span className="font-normal text-[#A6A096]">
+                    <span className="font-normal text-[#A9A6B3]">
                       by {sub.artist} ({sub.releaseYear})
                     </span>
                   </h3>
                   {sub.reviewerNote && (
-                    <p className="mt-1 text-xs text-[#A6A096]">
+                    <p className="mt-1 text-xs text-[#A9A6B3]">
                       Moderator note: {sub.reviewerNote}
                     </p>
                   )}
                 </div>
                 <div className="flex items-center gap-3">
                   {sub.status === 'pending' && (
-                    <span className="inline-flex items-center gap-1 rounded border border-[#E5A93C]/40 bg-[#E5A93C]/10 px-2.5 py-1 text-xs font-semibold text-[#E5A93C]">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#F5B82E]/40 bg-[#F5B82E]/10 px-3 py-1 text-xs font-semibold text-[#F5B82E]">
                       <Clock size={12} /> Pending Review
                     </span>
                   )}
                   {sub.status === 'approved' && (
                     <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded border border-[#34C77B]/40 bg-[#34C77B]/10 px-2.5 py-1 text-xs font-semibold text-[#34C77B]">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#38E08D]/40 bg-[#38E08D]/10 px-3 py-1 text-xs font-semibold text-[#38E08D]">
                         <CheckCircle2 size={12} /> Approved
                       </span>
                       {sub.createdAlbumId && (
                         <Link
                           to={`/albums/${sub.createdAlbumId.slug}`}
-                          className="text-xs font-medium text-[#E5A93C] hover:underline"
+                          className="text-xs font-semibold text-[#FF3D5A] hover:underline"
                         >
                           View Album
                         </Link>
@@ -680,7 +680,7 @@ export function SubmitAlbumPage() {
                     </div>
                   )}
                   {sub.status === 'rejected' && (
-                    <span className="inline-flex items-center gap-1 rounded border border-[#E05252]/40 bg-[#E05252]/10 px-2.5 py-1 text-xs font-semibold text-[#E05252]">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#FF3D5A]/40 bg-[#FF3D5A]/10 px-3 py-1 text-xs font-semibold text-[#FF3D5A]">
                       <XCircle size={12} /> Rejected
                     </span>
                   )}

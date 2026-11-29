@@ -11,32 +11,19 @@ export async function recomputeAlbumStats(
     typeof albumId === 'string' ? new mongoose.Types.ObjectId(albumId) : albumId;
 
   const [agg] = await Review.aggregate<{
-    critics: { avg: number; count: number }[];
-    audience: { avg: number; count: number }[];
     overall: { avg: number; count: number }[];
-    buckets: { _id: { rating: number; isCritic: boolean }; count: number }[];
+    buckets: { _id: number; count: number }[];
   }>([
     { $match: { album: objectId } },
     {
       $facet: {
-        critics: [
-          { $match: { authorRoleSnapshot: 'critic' } },
-          { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } },
-        ],
-        audience: [
-          { $match: { authorRoleSnapshot: { $ne: 'critic' } } },
-          { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } },
-        ],
         overall: [
           { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } },
         ],
         buckets: [
           {
             $group: {
-              _id: {
-                rating: '$rating',
-                isCritic: { $eq: ['$authorRoleSnapshot', 'critic'] },
-              },
+              _id: '$rating',
               count: { $sum: 1 },
             },
           },
@@ -45,40 +32,21 @@ export async function recomputeAlbumStats(
     },
   ]);
 
-  const criticRow = agg?.critics?.[0];
-  const audienceRow = agg?.audience?.[0];
   const overallRow = agg?.overall?.[0];
 
-  const criticAvgStars = criticRow ? Number(criticRow.avg.toFixed(2)) : null;
-  const criticScore = criticRow ? Math.round(criticRow.avg * 20) : null;
-  const criticCount = criticRow ? criticRow.count : 0;
-
-  const audienceAvgStars = audienceRow ? Number(audienceRow.avg.toFixed(2)) : null;
-  const audienceScore = audienceRow ? Math.round(audienceRow.avg * 20) : null;
-  const audienceCount = audienceRow ? audienceRow.count : 0;
-
   const overallAvgStars = overallRow ? Number(overallRow.avg.toFixed(2)) : null;
+  const userScore = overallRow ? Math.round(overallRow.avg * 20) : null;
   const totalRatings = overallRow ? overallRow.count : 0;
-
-  const scoreSpread =
-    criticScore !== null && audienceScore !== null
-      ? criticScore - audienceScore
-      : null;
 
   const bucketMap = new Map<number, IHistogramBucket>();
   for (const r of RATINGS_SCALE) {
-    bucketMap.set(r, { rating: r, all: 0, critics: 0, audience: 0 });
+    bucketMap.set(r, { rating: r, all: 0 });
   }
 
   for (const b of agg?.buckets ?? []) {
-    const entry = bucketMap.get(b._id.rating);
+    const entry = bucketMap.get(b._id);
     if (!entry) continue;
     entry.all += b.count;
-    if (b._id.isCritic) {
-      entry.critics += b.count;
-    } else {
-      entry.audience += b.count;
-    }
   }
 
   await Album.updateOne(
@@ -86,15 +54,10 @@ export async function recomputeAlbumStats(
     {
       $set: {
         stats: {
-          criticScore,
-          criticAvgStars,
-          criticCount,
-          audienceScore,
-          audienceAvgStars,
-          audienceCount,
+          userScore,
+          audienceScore: userScore,
           overallAvgStars,
           totalRatings,
-          scoreSpread,
           histogram: RATINGS_SCALE.map((r) => bucketMap.get(r)!),
         },
       },

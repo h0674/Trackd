@@ -20,7 +20,7 @@ export function HalfStarRating({
   const displayed = hoverVal ?? value;
 
   const sizePx = size === 'sm' ? 14 : size === 'lg' ? 24 : 18;
-  const activeColor = accent === 'amber' ? '#E5A93C' : '#34C77B';
+  const activeColor = accent === 'amber' ? '#FF3D5A' : '#38E08D';
 
   return (
     <div
@@ -42,15 +42,13 @@ export function HalfStarRating({
             className="relative inline-flex"
             style={{ width: sizePx, height: sizePx }}
           >
-            {/* Empty background star */}
             <Star
               size={sizePx}
-              className="text-[#2A2A34]"
-              fill="#22222A"
+              className="text-[#2A2A3B]"
+              fill="#1E1E2B"
               strokeWidth={1.6}
             />
 
-            {/* Filled left half or full */}
             {(full || half) && (
               <div
                 className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -65,7 +63,6 @@ export function HalfStarRating({
               </div>
             )}
 
-            {/* Interactive hit targets for 0.5 and 1.0 increments */}
             {!readOnly && onChange && (
               <>
                 <button

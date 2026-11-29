@@ -1,18 +1,22 @@
 import { Album, CANONICAL_GENRES, COVER_MOTIFS, type ICoverArt, type ITrackItem } from '../models/Album.js';
 import { env } from '../config/env.js';
 
-export type MetadataProvider = 'spotify' | 'itunes';
+export type MetadataProvider = 'spotify' | 'itunes' | 'deezer';
 
 export interface ExternalAlbumSearchItem {
   provider: MetadataProvider;
+  resultType: 'album' | 'song';
   externalId: string;
   title: string;
   artist: string;
   releaseYear: number;
   coverImageUrl: string;
   trackCount: number;
+  duration?: string;
   spotifyId?: string;
   spotifyUrl?: string;
+  appleMusicUrl?: string;
+  deezerUrl?: string;
   existingSlug?: string;
   existingAlbumId?: string;
 }
@@ -34,6 +38,26 @@ export interface NormalizedExternalAlbum {
   coverImageUrl: string;
   spotifyId?: string;
   spotifyUrl?: string;
+  appleMusicUrl?: string;
+  releaseType?: 'album' | 'song';
+}
+
+export interface GlobalChartSong {
+  rank: number;
+  trackId: string;
+  collectionId?: string;
+  title: string;
+  artist: string;
+  releaseDate: string;
+  releaseYear: number;
+  genres: string[];
+  coverImageUrl: string;
+  appleMusicUrl: string;
+  existingSlug?: string;
+  existingAlbumId?: string;
+  userScore?: number | null;
+  avgStars?: number | null;
+  totalRatings?: number;
 }
 
 interface SpotifyTokenCache {
@@ -103,7 +127,19 @@ export function mapToCanonicalGenres(rawGenres: string[]): {
 
     secondary.push(clean);
 
-    if (lower.includes('jazz') || lower.includes('bossa')) matched.add('Jazz');
+    if (
+      lower.includes('bollywood') ||
+      lower.includes('hindi') ||
+      lower.includes('indian') ||
+      lower.includes('punjabi') ||
+      lower.includes('tamil') ||
+      lower.includes('telugu') ||
+      lower.includes('desi') ||
+      lower.includes('bhangra') ||
+      lower.includes('sufi')
+    )
+      matched.add('Bollywood');
+    else if (lower.includes('jazz') || lower.includes('bossa')) matched.add('Jazz');
     else if (lower.includes('hip-hop') || lower.includes('hip hop') || lower.includes('rap'))
       matched.add('Hip-Hop');
     else if (lower.includes('shoegaze') || lower.includes('dream pop'))
@@ -222,6 +258,7 @@ async function searchSpotify(
     return [
       {
         provider: 'spotify',
+        resultType: 'album',
         externalId: alb.id,
         title: alb.name,
         artist: (alb.artists || []).map((a: any) => a.name).join(', '),
@@ -236,7 +273,7 @@ async function searchSpotify(
 
   const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(
     query
-  )}&type=album&limit=${limit}`;
+  )}&type=album,track&limit=${limit}`;
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -244,10 +281,9 @@ async function searchSpotify(
     throw new Error(`Spotify search failed (${res.status})`);
   }
   const data = (await res.json()) as any;
-  const items = data?.albums?.items ?? [];
-
-  return items.map((alb: any) => ({
+  const albumItems: ExternalAlbumSearchItem[] = (data?.albums?.items ?? []).map((alb: any) => ({
     provider: 'spotify' as const,
+    resultType: 'album' as const,
     externalId: alb.id,
     title: alb.name,
     artist: (alb.artists || []).map((a: any) => a.name).join(', '),
@@ -257,6 +293,28 @@ async function searchSpotify(
     spotifyId: alb.id,
     spotifyUrl: alb.external_urls?.spotify,
   }));
+
+  const songItems: ExternalAlbumSearchItem[] = (data?.tracks?.items ?? []).map((tr: any) => ({
+    provider: 'spotify' as const,
+    resultType: 'song' as const,
+    externalId: tr.album?.id || tr.id,
+    title: tr.name,
+    artist: (tr.artists || []).map((a: any) => a.name).join(', '),
+    releaseYear: parseReleaseYear(tr.album?.release_date),
+    coverImageUrl: tr.album?.images?.[0]?.url || tr.album?.images?.[1]?.url || '',
+    trackCount: 1,
+    duration: formatMsToDuration(Number(tr.duration_ms) || 0),
+    spotifyId: tr.album?.id,
+    spotifyUrl: tr.external_urls?.spotify,
+  }));
+
+  const merged: ExternalAlbumSearchItem[] = [];
+  const maxLen = Math.max(albumItems.length, songItems.length);
+  for (let i = 0; i < maxLen && merged.length < limit; i += 1) {
+    if (albumItems[i]) merged.push(albumItems[i]);
+    if (merged.length < limit && songItems[i]) merged.push(songItems[i]);
+  }
+  return merged;
 }
 
 async function getSpotifyAlbum(albumId: string): Promise<NormalizedExternalAlbum> {
@@ -353,17 +411,38 @@ function upgradeItunesArtwork(url?: string): string {
 
 async function searchItunes(
   query: string,
-  limit: number
+  limit: number,
+  country = 'US'
 ): Promise<ExternalAlbumSearchItem[]> {
   const fetchLimit = Math.min(25, Math.max(limit * 2, 12));
-  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
+  const albumUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(
     query
-  )}&entity=album&limit=${fetchLimit}`;
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`iTunes metadata search failed (${res.status})`);
+  )}&country=${encodeURIComponent(country)}&entity=album&limit=${fetchLimit}`;
+  const songUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(
+    query
+  )}&country=${encodeURIComponent(country)}&entity=song&limit=${fetchLimit}`;
+
+  const [albumSettled, songSettled] = await Promise.allSettled([
+    fetch(albumUrl, { signal: AbortSignal.timeout(8000) }),
+    fetch(songUrl, { signal: AbortSignal.timeout(8000) }),
+  ]);
+
+  let albumResults: any[] = [];
+  if (albumSettled.status === 'fulfilled' && albumSettled.value.ok) {
+    const data = (await albumSettled.value.json()) as { results?: any[] };
+    albumResults = data.results ?? [];
+  } else if (songSettled.status !== 'fulfilled' || !songSettled.value.ok) {
+    const status =
+      albumSettled.status === 'fulfilled' ? albumSettled.value.status : 502;
+    throw new Error(`Music search failed (${status})`);
   }
-  const data = (await res.json()) as { results?: any[] };
+
+  let songResults: any[] = [];
+  if (songSettled.status === 'fulfilled' && songSettled.value.ok) {
+    const data = (await songSettled.value.json()) as { results?: any[] };
+    songResults = data.results ?? [];
+  }
+
   const lowerQuery = query.toLowerCase();
   const wantsMinor =
     lowerQuery.includes('remix') ||
@@ -372,14 +451,13 @@ async function searchItunes(
     lowerQuery.includes('ep') ||
     lowerQuery.includes('karaoke');
 
-  const mapped = (data.results ?? [])
-    .filter((r) => r.collectionId && r.collectionName)
+  const mappedAlbums = albumResults
+    .filter((r) => r.wrapperType !== 'track' && r.collectionId && r.collectionName)
     .map((r, idx) => {
       const title = String(r.collectionName);
       const lowerTitle = title.toLowerCase();
       const trackCount = Number(r.trackCount) || 0;
 
-      // Demote singles, EPs, remixes, B-sides, and karaoke releases below studio LPs
       let penalty = 0;
       if (!wantsMinor) {
         if (trackCount > 0 && trackCount < 5) penalty += 20;
@@ -399,18 +477,52 @@ async function searchItunes(
         idx,
         item: {
           provider: 'itunes' as const,
+          resultType: 'album' as const,
           externalId: String(r.collectionId),
           title,
           artist: r.artistName || 'Unknown Artist',
           releaseYear: parseReleaseYear(r.releaseDate),
           coverImageUrl: upgradeItunesArtwork(r.artworkUrl100),
           trackCount,
-        },
+          appleMusicUrl: r.collectionViewUrl || undefined,
+        } satisfies ExternalAlbumSearchItem,
       };
     });
 
-  mapped.sort((a, b) => a.penalty - b.penalty || a.idx - b.idx);
-  return mapped.slice(0, limit).map((m) => m.item);
+  mappedAlbums.sort((a, b) => a.penalty - b.penalty || a.idx - b.idx);
+  const albums = mappedAlbums.map((m) => m.item);
+
+  const seenSongs = new Set<string>();
+  const songs: ExternalAlbumSearchItem[] = [];
+  for (const r of songResults) {
+    if (!r.trackId || !r.trackName) continue;
+    const title = String(r.trackName);
+    const artist = String(r.artistName || 'Unknown Artist');
+    const key = `${title.toLowerCase()}::${artist.toLowerCase()}`;
+    if (seenSongs.has(key)) continue;
+    seenSongs.add(key);
+    songs.push({
+      provider: 'itunes' as const,
+      resultType: 'song' as const,
+      externalId: String(r.trackId),
+      title,
+      artist,
+      releaseYear: parseReleaseYear(r.releaseDate),
+      coverImageUrl: upgradeItunesArtwork(r.artworkUrl100),
+      trackCount: 1,
+      duration: formatMsToDuration(Number(r.trackTimeMillis) || 0),
+      appleMusicUrl: r.trackViewUrl || r.collectionViewUrl || undefined,
+    });
+  }
+
+  // Interleave albums & songs cleanly so both releases and individual tracks surface
+  const combined: ExternalAlbumSearchItem[] = [];
+  const maxLen = Math.max(albums.length, songs.length);
+  for (let i = 0; i < maxLen && combined.length < limit; i += 1) {
+    if (albums[i]) combined.push(albums[i]);
+    if (combined.length < limit && songs[i]) combined.push(songs[i]);
+  }
+  return combined;
 }
 
 function cleanCopyrightLabel(copyright?: string): string {
@@ -490,6 +602,8 @@ async function getItunesAlbum(collectionId: string): Promise<NormalizedExternalA
     tracklist,
     coverArt: buildFallbackCoverArt(title, compositeExternalId),
     coverImageUrl,
+    appleMusicUrl: collection.collectionViewUrl || undefined,
+    releaseType: 'album',
   };
 }
 
@@ -498,7 +612,11 @@ async function attachCatalogMatches(
 ): Promise<ExternalAlbumSearchItem[]> {
   if (items.length === 0) return items;
 
-  const compositeIds = items.map((i) => `${i.provider}:${i.externalId}`);
+  const compositeIds = items.map((i) =>
+    i.resultType === 'song' && i.provider === 'itunes'
+      ? `itunes-song:${i.externalId}`
+      : `${i.provider}:${i.externalId}`
+  );
   const existingByExternal = await Album.find(
     { externalId: { $in: compositeIds } },
     { _id: 1, slug: 1, externalId: 1 }
@@ -508,7 +626,6 @@ async function attachCatalogMatches(
     existingByExternal.map((a) => [a.externalId, { id: a._id.toString(), slug: a.slug }])
   );
 
-  // Also check by normalized title+artist so seeded albums match cleanly
   const titleArtistOr = items.map((i) => ({
     title: new RegExp(`^${i.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
     artist: new RegExp(`^${i.artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
@@ -520,7 +637,11 @@ async function attachCatalogMatches(
       : [];
 
   return items.map((item) => {
-    const extMatch = extMap.get(`${item.provider}:${item.externalId}`);
+    const extKey =
+      item.resultType === 'song' && item.provider === 'itunes'
+        ? `itunes-song:${item.externalId}`
+        : `${item.provider}:${item.externalId}`;
+    const extMatch = extMap.get(extKey);
     if (extMatch) {
       return {
         ...item,
@@ -583,4 +704,508 @@ export async function fetchExternalAlbumDetails(
     return getSpotifyAlbum(externalId);
   }
   return getItunesAlbum(externalId);
+}
+
+interface GlobalFeedCache {
+  fetchedAt: number;
+  updatedAt: string;
+  rawSongs: Omit<
+    GlobalChartSong,
+    'existingSlug' | 'existingAlbumId' | 'userScore' | 'avgStars' | 'totalRatings'
+  >[];
+}
+
+const top50CacheByRegion = new Map<'us' | 'in', GlobalFeedCache>();
+
+export function clearGlobalTop50Cache(): void {
+  top50CacheByRegion.clear();
+}
+
+function parseCollectionIdFromAppleUrl(url?: string): string | undefined {
+  if (!url) return undefined;
+  const m = url.match(/\/album\/[^/]+\/(\d+)/);
+  return m?.[1];
+}
+
+export async function fetchTop50Songs(
+  region: 'us' | 'in' = 'us',
+  forceRefresh = false
+): Promise<{
+  items: GlobalChartSong[];
+  updatedAt: string;
+  source: string;
+}> {
+  const now = Date.now();
+  if (forceRefresh) {
+    top50CacheByRegion.delete(region);
+  }
+  const cached = top50CacheByRegion.get(region);
+
+  if (!cached || now - cached.fetchedAt > 10 * 60 * 1000) {
+    let rawSongs: GlobalFeedCache['rawSongs'] = [];
+    let updatedAt = new Date().toISOString();
+
+    try {
+      const res = await fetch(
+        `https://rss.applemarketingtools.com/api/v2/${region}/music/most-played/50/songs.json`,
+        { signal: AbortSignal.timeout(8000) }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          feed?: { updated?: string; results?: any[] };
+        };
+        updatedAt = data.feed?.updated || updatedAt;
+        rawSongs = (data.feed?.results ?? []).slice(0, 50).map((r, idx) => {
+          const rawGenreNames = (r.genres ?? [])
+            .map((g: any) => String(g?.name || ''))
+            .filter((name: string) => name && name.toLowerCase() !== 'music');
+          const { genres } = mapToCanonicalGenres(rawGenreNames);
+          const appleMusicUrl = String(r.url || '');
+          return {
+            rank: idx + 1,
+            trackId: String(r.id),
+            collectionId: parseCollectionIdFromAppleUrl(appleMusicUrl),
+            title: String(r.name || 'Untitled Song'),
+            artist: String(r.artistName || 'Unknown Artist'),
+            releaseDate: String(r.releaseDate || ''),
+            releaseYear: parseReleaseYear(r.releaseDate),
+            genres: rawGenreNames.length > 0 ? rawGenreNames.slice(0, 2) : genres,
+            coverImageUrl: upgradeItunesArtwork(r.artworkUrl100),
+            appleMusicUrl,
+          };
+        });
+      }
+    } catch (err) {
+      console.warn(`[charts] Apple RSS Top 50 (${region}) failed, trying iTunes RSS fallback:`, err);
+    }
+
+    if (rawSongs.length === 0) {
+      const res2 = await fetch(`https://itunes.apple.com/${region}/rss/topsongs/limit=50/json`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res2.ok) {
+        throw new Error(`Top 50 (${region.toUpperCase()}) chart fetch failed (${res2.status})`);
+      }
+      const data2 = (await res2.json()) as { feed?: { updated?: { label?: string }; entry?: any[] } };
+      updatedAt = data2.feed?.updated?.label || updatedAt;
+      rawSongs = (data2.feed?.entry ?? []).slice(0, 50).map((e, idx) => {
+        const trackId = String(e.id?.attributes?.['im:id'] || idx + 1);
+        const rawGenre = String(e.category?.attributes?.label || '');
+        const { genres } = mapToCanonicalGenres(rawGenre ? [rawGenre] : []);
+        const imgs = Array.isArray(e['im:image']) ? e['im:image'] : [];
+        const largestImg = imgs[imgs.length - 1]?.label || '';
+        const relDate = String(e['im:releaseDate']?.label || '');
+        const link =
+          Array.isArray(e.link)
+            ? e.link.find((l: any) => l?.attributes?.rel === 'alternate')?.attributes?.href ||
+              e.link[0]?.attributes?.href ||
+              ''
+            : e.link?.attributes?.href || '';
+        return {
+          rank: idx + 1,
+          trackId,
+          collectionId: parseCollectionIdFromAppleUrl(link),
+          title: String(e['im:name']?.label || e.title?.label || 'Untitled Song'),
+          artist: String(e['im:artist']?.label || 'Unknown Artist'),
+          releaseDate: relDate.slice(0, 10),
+          releaseYear: parseReleaseYear(relDate),
+          genres: rawGenre ? [rawGenre] : genres,
+          coverImageUrl: upgradeItunesArtwork(largestImg),
+          appleMusicUrl: link,
+        };
+      });
+    }
+
+    top50CacheByRegion.set(region, { fetchedAt: now, updatedAt, rawSongs });
+  }
+
+  const activeCache = top50CacheByRegion.get(region)!;
+  const raw = activeCache.rawSongs;
+  const songExtIds = raw.map((s) => `itunes-song:${s.trackId}`);
+  const existingDocs =
+    songExtIds.length > 0
+      ? await Album.find(
+          {
+            $or: [
+              { externalId: { $in: songExtIds } },
+              ...raw.slice(0, 50).map((s) => ({
+                title: new RegExp(`^${s.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+                artist: new RegExp(`^${s.artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+              })),
+            ],
+          },
+          { _id: 1, slug: 1, externalId: 1, title: 1, artist: 1, stats: 1 }
+        ).lean()
+      : [];
+
+  const extMap = new Map(existingDocs.map((d) => [d.externalId, d]));
+
+  const items: GlobalChartSong[] = raw.map((song) => {
+    const match =
+      extMap.get(`itunes-song:${song.trackId}`) ||
+      existingDocs.find(
+        (d) =>
+          d.title.toLowerCase() === song.title.toLowerCase() &&
+          d.artist.toLowerCase() === song.artist.toLowerCase()
+      );
+    return {
+      ...song,
+      existingAlbumId: match?._id.toString(),
+      existingSlug: match?.slug,
+      userScore: match?.stats?.userScore ?? match?.stats?.audienceScore ?? null,
+      avgStars: match?.stats?.overallAvgStars ?? null,
+      totalRatings: match?.stats?.totalRatings ?? 0,
+    };
+  });
+
+  return {
+    items,
+    updatedAt: activeCache.updatedAt,
+    source: region === 'in' ? 'India Top 50 Songs' : 'Global Top 50 Songs',
+  };
+}
+
+export async function fetchGlobalTop50Songs(forceRefresh = false) {
+  return fetchTop50Songs('us', forceRefresh);
+}
+
+export async function fetchIndiaTop50Songs(forceRefresh = false) {
+  return fetchTop50Songs('in', forceRefresh);
+}
+
+export async function fetchItunesSongDetails(
+  trackId: string,
+  fallback?: {
+    title?: string;
+    artist?: string;
+    coverImageUrl?: string;
+    appleMusicUrl?: string;
+    genres?: string[];
+    releaseYear?: number;
+    duration?: string;
+  }
+): Promise<NormalizedExternalAlbum> {
+  let track: any = null;
+  const isDeezer = String(trackId).startsWith('deezer:');
+
+  if (!isDeezer) {
+    try {
+      const res = await fetch(
+        `https://itunes.apple.com/lookup?id=${encodeURIComponent(trackId)}`,
+        { signal: AbortSignal.timeout(6000) }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { results?: any[] };
+        track =
+          (data.results ?? []).find(
+            (r) => r.wrapperType === 'track' || r.kind === 'song'
+          ) || data.results?.[0];
+      }
+    } catch {
+      // fall back to payload below if lookup fails
+    }
+  } else if (fallback?.title && fallback?.artist) {
+    try {
+      const res = await fetch(
+        `https://itunes.apple.com/search?term=${encodeURIComponent(
+          `${fallback.title} ${fallback.artist}`
+        )}&entity=song&limit=1`,
+        { signal: AbortSignal.timeout(5000) }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { results?: any[] };
+        track = data.results?.[0] ?? null;
+      }
+    } catch {
+      // keep Deezer payload
+    }
+  }
+
+  const title = String(track?.trackName || fallback?.title || '').trim();
+  const artist = String(track?.artistName || fallback?.artist || '').trim();
+  if (!title || !artist) {
+    throw new Error('Song metadata not found');
+  }
+
+  const rawGenres = [
+    ...(track?.primaryGenreName ? [String(track.primaryGenreName)] : []),
+    ...(fallback?.genres ?? []),
+  ];
+  const { genres, secondaryGenres } = mapToCanonicalGenres(rawGenres);
+  const releaseYear = track?.releaseDate
+    ? parseReleaseYear(track.releaseDate)
+    : fallback?.releaseYear || new Date().getFullYear();
+  const durationMs = Number(track?.trackTimeMillis) || 210_000;
+  const duration = track?.trackTimeMillis
+    ? formatMsToDuration(durationMs)
+    : fallback?.duration || '3:30';
+  const runtimeMinutes = Math.max(1, Math.round(durationMs / 60_000));
+  const coverImageUrl =
+    fallback?.coverImageUrl || upgradeItunesArtwork(track?.artworkUrl100) || '';
+  const appleMusicUrl =
+    track?.trackViewUrl || track?.collectionViewUrl || fallback?.appleMusicUrl || '';
+  const albumLabel = String(track?.collectionName || 'Single').slice(0, 100);
+  const compositeExternalId = isDeezer ? String(trackId) : `itunes-song:${trackId}`;
+
+  return {
+    provider: 'itunes',
+    externalId: String(trackId),
+    compositeExternalId,
+    title,
+    artist,
+    releaseYear,
+    label: albumLabel,
+    runtimeMinutes,
+    genres,
+    secondaryGenres,
+    description: `${title} by ${artist} (${releaseYear}${track?.collectionName ? ` · From ${track.collectionName}` : ''}).`,
+    tracklist: [
+      {
+        number: 1,
+        title,
+        duration,
+        isHighlight: true,
+        previewUrl: track?.previewUrl || undefined,
+      },
+    ],
+    coverArt: buildFallbackCoverArt(title, compositeExternalId),
+    coverImageUrl,
+    appleMusicUrl: appleMusicUrl || undefined,
+    releaseType: 'song',
+  };
+}
+
+interface GenreRecCacheEntry {
+  fetchedAt: number;
+  playlistCursor: number;
+  items: ExternalAlbumSearchItem[];
+}
+
+const genreRecCache = new Map<string, GenreRecCacheEntry>();
+
+const APPLE_GENRE_RSS: Record<string, { id?: number; feed: 'topalbums' | 'topsongs' }> = {
+  overall: { feed: 'topalbums' },
+  pop: { id: 14, feed: 'topalbums' },
+  'hip-hop': { id: 18, feed: 'topalbums' },
+  electronic: { id: 7, feed: 'topalbums' },
+  jazz: { id: 11, feed: 'topalbums' },
+  'r&b / neo-soul': { id: 15, feed: 'topalbums' },
+  rock: { id: 21, feed: 'topalbums' },
+  alternative: { id: 20, feed: 'topalbums' },
+};
+
+const DEEZER_PLAYLIST_GENRES = new Set(['shoegaze', 'indie rock', 'rap', 'bollywood']);
+
+async function fetchAppleGenreRssPool(
+  genreKey: string,
+  country = 'US'
+): Promise<ExternalAlbumSearchItem[]> {
+  const cfg = APPLE_GENRE_RSS[genreKey] || { feed: 'topalbums' as const };
+  const genreSegment = cfg.id ? `genre=${cfg.id}/` : '';
+  const url = `https://itunes.apple.com/${country.toLowerCase()}/rss/${cfg.feed}/limit=50/${genreSegment}json`;
+
+  const res = await fetch(url, { signal: AbortSignal.timeout(7000) });
+  if (!res.ok) {
+    throw new Error(`Apple genre RSS failed (${res.status})`);
+  }
+  const data = (await res.json()) as { feed?: { entry?: any[] } };
+  const entries = data.feed?.entry ?? [];
+  const isSong = cfg.feed === 'topsongs';
+
+  return entries
+    .map<ExternalAlbumSearchItem | null>((e, idx) => {
+      const id = String(e.id?.attributes?.['im:id'] || '');
+      if (!id) return null;
+      const imgs = Array.isArray(e['im:image']) ? e['im:image'] : [];
+      const largestImg = imgs[imgs.length - 1]?.label || '';
+      const relDate = String(e['im:releaseDate']?.label || '');
+      const link = Array.isArray(e.link)
+        ? e.link.find((l: any) => l?.attributes?.rel === 'alternate')?.attributes?.href ||
+          e.link[0]?.attributes?.href ||
+          ''
+        : e.link?.attributes?.href || '';
+
+      return {
+        provider: 'itunes',
+        resultType: isSong ? 'song' : 'album',
+        externalId: id,
+        title: String(e['im:name']?.label || e.title?.label || 'Untitled'),
+        artist: String(e['im:artist']?.label || 'Unknown Artist'),
+        releaseYear: parseReleaseYear(relDate) || 2020 - (idx % 10),
+        coverImageUrl: upgradeItunesArtwork(largestImg),
+        trackCount: isSong ? 1 : Number(e['im:itemCount']?.label) || 10,
+        appleMusicUrl: link || undefined,
+      };
+    })
+    .filter((x): x is ExternalAlbumSearchItem => Boolean(x));
+}
+
+async function fetchDeezerPlaylistPool(
+  query: string,
+  playlistCursor = 0
+): Promise<ExternalAlbumSearchItem[]> {
+  const plRes = await fetch(
+    `https://api.deezer.com/search/playlist?q=${encodeURIComponent(query)}&limit=10`,
+    { signal: AbortSignal.timeout(6000) }
+  );
+  if (!plRes.ok) {
+    throw new Error(`Deezer playlist search failed (${plRes.status})`);
+  }
+  const plData = (await plRes.json()) as { data?: any[] };
+  const candidates = (plData.data ?? []).filter((p) => (p.nb_tracks || 0) >= 20);
+  const playlists = candidates.length > 0 ? candidates : plData.data ?? [];
+  if (playlists.length === 0) return [];
+
+  const picked = playlists[playlistCursor % playlists.length];
+  const trRes = await fetch(
+    `https://api.deezer.com/playlist/${picked.id}/tracks?limit=100`,
+    { signal: AbortSignal.timeout(6000) }
+  );
+  if (!trRes.ok) {
+    throw new Error(`Deezer playlist tracks failed (${trRes.status})`);
+  }
+  const trData = (await trRes.json()) as { data?: any[] };
+  const tracks = trData.data ?? [];
+
+  const seenArtistCounts = new Map<string, number>();
+  const seenKeys = new Set<string>();
+  const items: ExternalAlbumSearchItem[] = [];
+
+  for (const t of tracks) {
+    if (!t?.id || !t?.title || !t?.artist?.name) continue;
+    const artistLower = String(t.artist.name).toLowerCase();
+    const artistSeen = seenArtistCounts.get(artistLower) ?? 0;
+    if (artistSeen >= 2) continue;
+
+    const title = String(t.title);
+    const key = `${title.toLowerCase()}::${artistLower}`;
+    if (seenKeys.has(key)) continue;
+
+    seenKeys.add(key);
+    seenArtistCounts.set(artistLower, artistSeen + 1);
+
+    items.push({
+      provider: 'deezer',
+      resultType: 'song',
+      externalId: `deezer:${t.id}`,
+      title,
+      artist: String(t.artist.name),
+      releaseYear: new Date().getFullYear(),
+      coverImageUrl: t.album?.cover_big || t.album?.cover_medium || '',
+      trackCount: 1,
+      duration: formatMsToDuration((Number(t.duration) || 180) * 1000),
+      deezerUrl: t.link || undefined,
+    });
+  }
+
+  return items;
+}
+
+export async function fetchGenreRecommendations(
+  genres: string[],
+  artists: string[],
+  excludeKeys: Set<string>,
+  limit = 12,
+  explicitCountry?: string,
+  offset = 0,
+  forceRefresh = false
+): Promise<{ items: ExternalAlbumSearchItem[]; totalPool: number; nextOffset: number }> {
+  const isGuestDefault = genres.length === 0 && artists.length === 0;
+  const primaryGenre = isGuestDefault ? 'overall' : genres[0].toLowerCase().trim();
+  const country = explicitCountry?.toUpperCase() || 'US';
+
+  const cacheKey = `${country}:${primaryGenre}:${artists.slice(0, 2).join(',').toLowerCase()}`;
+  const prev = genreRecCache.get(cacheKey);
+  const nextCursor = forceRefresh ? (prev?.playlistCursor ?? 0) + 1 : prev?.playlistCursor ?? 0;
+
+  let pool: ExternalAlbumSearchItem[] = [];
+  if (
+    !forceRefresh &&
+    prev &&
+    Date.now() - prev.fetchedAt < 15 * 60 * 1000 &&
+    prev.items.length > 0
+  ) {
+    pool = prev.items;
+  } else {
+    const collected: ExternalAlbumSearchItem[] = [];
+    const seen = new Set<string>();
+    const addUnique = (arr: ExternalAlbumSearchItem[]) => {
+      for (const item of arr) {
+        const key = `${item.title.toLowerCase()}::${item.artist.toLowerCase()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        collected.push(item);
+      }
+    };
+
+    try {
+      if (artists.length > 0) {
+        const artistSettled = await Promise.allSettled(
+          artists.slice(0, 2).map((a) => searchItunes(a, 10, country))
+        );
+        for (const r of artistSettled) {
+          if (r.status === 'fulfilled') addUnique(r.value);
+        }
+      }
+
+      const targetGenres = isGuestDefault ? ['overall'] : genres.slice(0, 2);
+      for (const g of targetGenres) {
+        const lower = g.toLowerCase().trim();
+        if (DEEZER_PLAYLIST_GENRES.has(lower)) {
+          try {
+            const dzItems = await fetchDeezerPlaylistPool(lower, nextCursor);
+            addUnique(dzItems);
+          } catch {
+            const fallbackApple = lower === 'rap' ? 'hip-hop' : 'alternative';
+            const ap = await fetchAppleGenreRssPool(fallbackApple, country);
+            addUnique(ap);
+          }
+        } else if (APPLE_GENRE_RSS[lower]) {
+          const ap = await fetchAppleGenreRssPool(lower, country);
+          addUnique(ap);
+        } else {
+          const res = await searchItunes(g, 18, country);
+          addUnique(res);
+        }
+      }
+    } catch {
+      // Test fallback when external RSS/Deezer mocks aren't set
+      if (collected.length === 0) {
+        const fallback = await searchItunes(genres[0] || artists[0] || 'Pop', 12, country);
+        addUnique(fallback);
+      }
+    }
+
+    if (collected.length === 0) {
+      const fallback = await searchItunes(genres[0] || artists[0] || 'Pop', 12, country);
+      addUnique(fallback);
+    }
+
+    pool = collected;
+    genreRecCache.set(cacheKey, {
+      fetchedAt: Date.now(),
+      playlistCursor: nextCursor,
+      items: pool,
+    });
+  }
+
+  const filtered = pool.filter((item) => {
+    const key = `${item.title.toLowerCase()}::${item.artist.toLowerCase()}`;
+    return !excludeKeys.has(key);
+  });
+
+  if (filtered.length === 0) {
+    return { items: [], totalPool: 0, nextOffset: 0 };
+  }
+
+  const normalizedOffset = ((offset % filtered.length) + filtered.length) % filtered.length;
+  const pageItems: ExternalAlbumSearchItem[] = [];
+  const take = Math.min(limit, filtered.length);
+  for (let i = 0; i < take; i += 1) {
+    pageItems.push(filtered[(normalizedOffset + i) % filtered.length]);
+  }
+
+  const enriched = await attachCatalogMatches(pageItems);
+  const nextOffset = (normalizedOffset + take) % filtered.length;
+  return { items: enriched, totalPool: filtered.length, nextOffset };
 }

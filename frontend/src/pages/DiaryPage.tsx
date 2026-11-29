@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, Plus, RotateCw, Trash2 } from 'lucide-react';
+import { Plus, RotateCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -72,16 +72,15 @@ export function DiaryPage({
   if (!user) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <Calendar size={32} className="mx-auto text-[#34C77B]" />
-        <h1 className="font-display mt-3 text-2xl font-bold text-[#F3EFE6]">
+        <h1 className="font-display text-2xl font-bold text-[#F5F3EE]">
           Your Listening Diary
         </h1>
-        <p className="mt-2 text-sm text-[#A6A096]">
-          Sign in to log albums from live metadata, track formats, and build your chronological spin log.
+        <p className="mt-2 text-sm text-[#A9A6B3]">
+          Sign in to log songs and albums, track formats, and build your chronological spin log.
         </p>
         <Link
           to="/login"
-          className="mt-5 inline-block rounded-md bg-[#E5A93C] px-5 py-2.5 text-sm font-semibold text-[#0E0E11]"
+          className="mt-5 inline-block rounded-full bg-[#FF3D5A] px-6 py-2.5 text-sm font-bold text-[#0A0A0E] hover:bg-[#FF556E]"
         >
           Sign In
         </Link>
@@ -102,36 +101,35 @@ export function DiaryPage({
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <div className="flex flex-col justify-between gap-4 border-b border-[#2A2A34] pb-5 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-4 border-b border-[#242433] pb-5 sm:flex-row sm:items-end">
         <div>
-          <h1 className="font-display flex items-center gap-2.5 text-3xl font-bold text-[#F3EFE6]">
-            <Calendar size={26} className="text-[#34C77B]" />
+          <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#F5F3EE]">
             Listening Diary
           </h1>
-          <p className="mt-1 text-sm text-[#A6A096]">
+          <p className="mt-1 text-sm text-[#A9A6B3]">
             Your chronological turntable &amp; headphone log (@{user.username})
           </p>
         </div>
         <button
           type="button"
           onClick={onOpenLogModal}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#34C77B] px-4 py-2 text-sm font-semibold text-[#0E0E11] hover:bg-[#3FD688]"
+          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#38E08D] px-4 py-2 text-sm font-bold text-[#0A0A0E] hover:bg-[#49EB9B]"
         >
           <Plus size={16} /> Log a Listen
         </button>
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2A2A34] bg-[#16161B] p-3">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#242433] bg-[#14141C] p-3">
         <div className="flex flex-wrap gap-1.5">
           {FORMAT_FILTERS.map((f) => (
             <button
               key={f}
               type="button"
               onClick={() => setFormat(f)}
-              className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium capitalize ${
+              className={`cursor-pointer rounded-full px-3.5 py-1 text-xs font-medium capitalize transition ${
                 format === f
-                  ? 'bg-[#34C77B] font-semibold text-[#0E0E11]'
-                  : 'border border-[#2A2A34] bg-[#0E0E11] text-[#A6A096] hover:text-[#F3EFE6]'
+                  ? 'bg-[#38E08D] font-bold text-[#0A0A0E]'
+                  : 'border border-[#242433] bg-[#0A0A0E] text-[#A9A6B3] hover:text-[#F5F3EE]'
               }`}
             >
               {f}
@@ -139,12 +137,12 @@ export function DiaryPage({
           ))}
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#A6A096]">
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#A9A6B3]">
           <input
             type="checkbox"
             checked={relistensOnly}
             onChange={(e) => setRelistensOnly(e.target.checked)}
-            className="accent-[#E5A93C]"
+            className="accent-[#FF3D5A]"
           />
           Relistens only
         </label>
@@ -155,16 +153,16 @@ export function DiaryPage({
           {Array.from({ length: 4 }).map((_, i) => (
             <div
               key={i}
-              className="h-20 animate-pulse rounded-md border border-[#2A2A34] bg-[#16161B]"
+              className="h-20 animate-pulse rounded-xl border border-[#242433] bg-[#14141C]"
             />
           ))}
         </div>
       ) : entries.length === 0 ? (
-        <div className="mt-10 rounded-lg border border-[#2A2A34] bg-[#16161B] p-10 text-center">
-          <p className="font-display text-lg font-semibold text-[#F3EFE6]">
+        <div className="mt-10 rounded-2xl border border-[#242433] bg-[#14141C] p-10 text-center">
+          <p className="font-display text-lg font-bold text-[#F5F3EE]">
             No spins logged yet
           </p>
-          <p className="mt-1 text-sm text-[#A6A096]">
+          <p className="mt-1 text-sm text-[#A9A6B3]">
             Use the Log Listen button to search any album and record today’s session.
           </p>
         </div>
@@ -172,7 +170,7 @@ export function DiaryPage({
         <div className="mt-6 space-y-8">
           {Object.entries(grouped).map(([monthLabel, items]) => (
             <section key={monthLabel}>
-              <h2 className="font-display mb-3 border-b border-[#2A2A34] pb-1.5 text-lg font-bold text-[#E5A93C]">
+              <h2 className="font-display mb-3 border-b border-[#242433] pb-1.5 text-lg font-bold text-[#FF3D5A]">
                 {monthLabel}
               </h2>
               <div className="space-y-2.5">
@@ -181,14 +179,14 @@ export function DiaryPage({
                   return (
                     <div
                       key={entry._id}
-                      className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#2A2A34] bg-[#16161B] p-3.5"
+                      className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#242433] bg-[#14141C] p-3.5 transition hover:border-[#323246]"
                     >
-                      <div className="flex items-center gap-4 min-w-0 flex-1">
-                        <div className="font-mono-num w-11 shrink-0 rounded border border-[#2A2A34] bg-[#0E0E11] py-1 text-center">
-                          <div className="text-[10px] uppercase text-[#767169]">
+                      <div className="flex min-w-0 flex-1 items-center gap-4">
+                        <div className="font-mono-num w-11 shrink-0 rounded-lg bg-[#0A0A0E] py-1 text-center">
+                          <div className="text-[10px] uppercase text-[#8D8A9B]">
                             {dateObj.toLocaleDateString('en-US', { weekday: 'short' })}
                           </div>
-                          <div className="text-base font-bold text-[#F3EFE6]">
+                          <div className="text-base font-bold text-[#F5F3EE]">
                             {String(dateObj.getDate()).padStart(2, '0')}
                           </div>
                         </div>
@@ -209,24 +207,24 @@ export function DiaryPage({
                           <div className="flex flex-wrap items-center gap-2">
                             <Link
                               to={`/albums/${entry.album.slug}`}
-                              className="font-display truncate text-base font-semibold text-[#F3EFE6] hover:text-[#E5A93C]"
+                              className="font-display truncate text-base font-bold text-[#F5F3EE] hover:text-[#FF3D5A]"
                             >
                               {entry.album.title}
                             </Link>
-                            <span className="rounded border border-[#2A2A34] bg-[#0E0E11] px-2 py-0.5 text-[11px] text-[#A6A096]">
+                            <span className="rounded-full bg-[#0A0A0E] px-2.5 py-0.5 text-[11px] text-[#A9A6B3]">
                               {entry.format}
                             </span>
                             {entry.isRelisten && (
-                              <span className="inline-flex items-center gap-1 rounded bg-[#E5A93C]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#E5A93C]">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#FF3D5A]/15 px-2 py-0.5 text-[10px] font-semibold text-[#FF3D5A]">
                                 <RotateCw size={10} /> Relisten
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-[#A6A096]">
+                          <p className="text-xs text-[#A9A6B3]">
                             {entry.album.artist} · {entry.album.releaseYear}
                           </p>
                           {entry.notes && (
-                            <p className="mt-1 line-clamp-2 text-xs text-[#A6A096]/90">
+                            <p className="mt-1 line-clamp-2 text-xs text-[#A9A6B3]">
                               {entry.notes}
                             </p>
                           )}
@@ -237,7 +235,7 @@ export function DiaryPage({
                         {entry.rating && (
                           <div className="flex items-center gap-1.5">
                             <HalfStarRating value={entry.rating} readOnly size="sm" />
-                            <span className="font-mono-num text-xs font-semibold text-[#F3EFE6]">
+                            <span className="font-mono-num text-xs font-semibold text-[#F5F3EE]">
                               {entry.rating.toFixed(1)}
                             </span>
                           </div>
@@ -246,8 +244,9 @@ export function DiaryPage({
                           <button
                             type="button"
                             onClick={() => handleDelete(entry._id)}
-                            className="cursor-pointer rounded p-1.5 text-[#767169] hover:text-[#E05252]"
+                            className="cursor-pointer rounded-full p-1.5 text-[#8D8A9B] hover:bg-[#1C1C28] hover:text-[#FF3D5A]"
                             title="Delete entry"
+                            aria-label="Delete entry"
                           >
                             <Trash2 size={14} />
                           </button>

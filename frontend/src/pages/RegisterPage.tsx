@@ -29,20 +29,20 @@ export function RegisterPage() {
 
   return (
     <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
-      <div className="rounded-lg border border-[#2A2A34] bg-[#16161B] p-6 shadow-xl">
-        <div className="flex items-center gap-2 text-[#34C77B]">
-          <Disc3 size={20} />
-          <span className="font-display text-lg font-bold text-[#F3EFE6]">
-            Join Trackd
-          </span>
+      <div className="rounded-2xl border border-[#242433] bg-[#14141C] p-6 shadow-2xl">
+        <div className="flex items-center gap-2 text-[#38E08D]">
+          <Disc3 size={22} />
+          <h1 className="font-display text-xl font-extrabold text-[#F5F3EE]">
+            Sign up for Trackd
+          </h1>
         </div>
-        <p className="mt-1 text-sm text-[#A6A096]">
+        <p className="mt-1 text-sm text-[#A9A6B3]">
           Build your Top 4 shelf, log your listening diary, and discover kindred ears.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#A6A096]">
+            <label className="mb-1.5 block text-xs font-semibold text-[#A9A6B3]">
               Username
             </label>
             <input
@@ -53,11 +53,11 @@ export function RegisterPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="crate_digger_99"
-              className="w-full rounded-md border border-[#2A2A34] bg-[#0E0E11] px-3 py-2 text-sm text-[#F3EFE6]"
+              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#A6A096]">
+            <label className="mb-1.5 block text-xs font-semibold text-[#A9A6B3]">
               Display Name
             </label>
             <input
@@ -66,11 +66,11 @@ export function RegisterPage() {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Your Name"
-              className="w-full rounded-md border border-[#2A2A34] bg-[#0E0E11] px-3 py-2 text-sm text-[#F3EFE6]"
+              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#A6A096]">
+            <label className="mb-1.5 block text-xs font-semibold text-[#A9A6B3]">
               Email
             </label>
             <input
@@ -79,11 +79,11 @@ export function RegisterPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full rounded-md border border-[#2A2A34] bg-[#0E0E11] px-3 py-2 text-sm text-[#F3EFE6]"
+              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#A6A096]">
+            <label className="mb-1.5 block text-xs font-semibold text-[#A9A6B3]">
               Password
             </label>
             <input
@@ -93,21 +93,21 @@ export function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimum 6 characters"
-              className="w-full rounded-md border border-[#2A2A34] bg-[#0E0E11] px-3 py-2 text-sm text-[#F3EFE6]"
+              className="w-full rounded-xl border border-[#2F2F42] bg-[#0A0A0E] px-3.5 py-2.5 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#38E08D] focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={submitting}
-            className="w-full cursor-pointer rounded-md bg-[#34C77B] py-2.5 text-sm font-semibold text-[#0E0E11] hover:bg-[#3FD688] disabled:opacity-50"
+            className="w-full cursor-pointer rounded-full bg-[#38E08D] py-2.5 text-sm font-bold text-[#0A0A0E] transition hover:bg-[#49EB9B] disabled:opacity-50"
           >
             {submitting ? 'Creating account...' : 'Create Account'}
           </button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-[#A6A096]">
+        <p className="mt-5 text-center text-xs text-[#A9A6B3]">
           Already have an account?{' '}
-          <Link to="/login" className="font-medium text-[#E5A93C] hover:underline">
+          <Link to="/login" className="font-semibold text-[#FF3D5A] hover:underline">
             Sign in
           </Link>
         </p>

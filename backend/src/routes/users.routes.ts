@@ -11,7 +11,7 @@ import { computeTasteMatch, getKindredListeners } from '../services/tasteMatch.s
 const router = Router();
 
 const directoryQuerySchema = z.object({
-  role: z.enum(['all', 'user', 'critic', 'moderator']).default('all'),
+  role: z.enum(['all', 'user', 'moderator']).default('all'),
   q: z.string().trim().optional(),
   limit: z.coerce.number().int().min(1).max(60).default(30),
 });
@@ -39,13 +39,12 @@ router.get('/', async (req, res) => {
     filter.$or = [
       { username: safeRegex },
       { displayName: safeRegex },
-      { criticPublication: safeRegex },
     ];
   }
 
   const users = await User.find(filter)
     .select(
-      'username displayName bio role criticPublication avatarColor topFourAlbums followers following createdAt'
+      'username displayName bio role avatarColor topFourAlbums followers following createdAt'
     )
     .populate('topFourAlbums', 'slug title artist releaseYear coverArt coverImageUrl')
     .sort({ role: 1, createdAt: 1 })
@@ -182,19 +181,19 @@ router.post('/:username/follow', requireAuth, async (req, res) => {
 
 router.get('/:username/taste-match', optionalAuth, async (req, res) => {
   const targetUsername = String(req.params.username).toLowerCase();
-  const targetUser = await User.findOne({ username: targetUsername }, { _id: 1, username: 1, displayName: 1, role: 1, criticPublication: 1, avatarColor: 1 }).lean();
+  const targetUser = await User.findOne({ username: targetUsername }, { _id: 1, username: 1, displayName: 1, role: 1, avatarColor: 1 }).lean();
   if (!targetUser) {
     res.status(404).json({ error: 'Target user not found' });
     return;
   }
 
   const againstParam = typeof req.query.against === 'string' ? req.query.against.trim().toLowerCase() : null;
-  let sourceUser: { _id: any; username: string; displayName: string; role: string; criticPublication?: string; avatarColor: string } | null = null;
+  let sourceUser: { _id: any; username: string; displayName: string; role: string; avatarColor: string } | null = null;
 
   if (againstParam) {
     sourceUser = await User.findOne(
       { username: againstParam },
-      { _id: 1, username: 1, displayName: 1, role: 1, criticPublication: 1, avatarColor: 1 }
+      { _id: 1, username: 1, displayName: 1, role: 1, avatarColor: 1 }
     ).lean();
     if (!sourceUser) {
       res.status(404).json({ error: 'Comparison user not found' });
@@ -206,7 +205,6 @@ router.get('/:username/taste-match', optionalAuth, async (req, res) => {
       username: req.currentUser.username,
       displayName: req.currentUser.displayName,
       role: req.currentUser.role,
-      criticPublication: req.currentUser.criticPublication,
       avatarColor: req.currentUser.avatarColor,
     };
   }

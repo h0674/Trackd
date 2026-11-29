@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Work+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{width:1440px;height:900px;overflow:hidden;background:#0A0A0E;color:#F5F3EE;font-family:'Work Sans',sans-serif}
+  header{height:64px;background:#121219;border-bottom:1px solid #242433;display:flex;align-items:center;justify-content:space-between;padding:0 52px}
+  .brand{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:22px;color:#FF3D5A}
+  nav{display:flex;gap:26px;font-size:13px;color:#A9A6B3}
+  .cta{background:#FF3D5A;color:#FFF;padding:8px 16px;border-radius:999px;font-weight:600;font-size:13px}
+  main{max-width:1320px;margin:0 auto;padding:36px 52px;display:grid;gap:32px}
+  .search-hero{background:radial-gradient(circle at 80% 10%,rgba(255,61,90,.22),transparent 45%),#14141C;border:1px solid #282838;border-radius:14px;padding:32px}
+  h1{font-family:'Bricolage Grotesque',sans-serif;font-size:44px;line-height:1.05}
+  .search{margin-top:18px;display:flex;gap:10px;max-width:740px}
+  .input{flex:1;background:#0A0A0E;border:1px solid #2F2F42;border-radius:10px;padding:13px 16px;color:#9A97A6;font-size:14px}
+  .btn{background:#38E08D;color:#0A0A0E;border-radius:10px;padding:13px 22px;font-weight:700;font-size:14px}
+  .wall{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;align-items:center}
+  .tile{border-radius:10px;overflow:hidden;border:1px solid #252534;background:#14141C;opacity:.72}
+  .tile.focus{opacity:1;border:2px solid #FF3D5A;transform:scale(1.06);box-shadow:0 18px 40px rgba(0,0,0,.65)}
+  .art{aspect-ratio:1/1;background:#262636}
+  .info{padding:10px}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">TRACKD</div>
+    <nav><span>Discover</span><span>Catalog</span><span>Charts</span><span>Lists</span><span>Diary</span><span>Community</span></nav>
+    <div class="cta">+ Log Listen</div>
+  </header>
+  <main>
+    <section class="search-hero">
+      <h1>Every sleeve, every track, live.</h1>
+      <p style="margin-top:8px;color:#A9A6B3;font-size:15px">Search live metadata to pull official album covers and song timings straight into your stage-lit shelves.</p>
+      <div class="search"><div class="input">Search any album, artist, or Spotify URL...</div><div class="btn">Import &amp; Rate</div></div>
+    </section>
+    <section>
+      <h2 style="font-family:'Bricolage Grotesque',sans-serif;font-size:20px;margin-bottom:18px">Spotlight Wall</h2>
+      <div class="wall">
+        <div class="tile"><div class="art" style="background:#263954"></div><div class="info"><div style="font-size:12px;font-weight:600">Kind of Blue</div></div></div>
+        <div class="tile focus"><div class="art" style="background:linear-gradient(135deg,#FF3D5A,#3C1B52)"></div><div class="info"><div style="font-size:13px;font-weight:700">Random Access Memories</div><div style="font-size:11px;color:#A9A6B3">Daft Punk · 2013</div><div style="margin-top:6px;font-family:'JetBrains Mono',monospace;font-size:11px"><span style="color:#FF3D5A">CRITIC 93</span> · <span style="color:#38E08D">AUD 95</span></div></div></div>
+        <div class="tile"><div class="art" style="background:#234438"></div><div class="info"><div style="font-size:12px;font-weight:600">Blonde</div></div></div>
+        <div class="tile"><div class="art" style="background:#3F3223"></div><div class="info"><div style="font-size:12px;font-weight:600">Illmatic</div></div></div>
+        <div class="tile"><div class="art" style="background:#2D294A"></div><div class="info"><div style="font-size:12px;font-weight:600">Untrue</div></div></div>
+        <div class="tile"><div class="art" style="background:#42232D"></div><div class="info"><div style="font-size:12px;font-weight:600">Loveless</div></div></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -13,6 +13,8 @@ export const CANONICAL_GENRES = [
   'Progressive Rock',
   'Folk',
   'Metal',
+  'Bollywood',
+  'Rap',
 ] as const;
 
 export type CanonicalGenre = (typeof CANONICAL_GENRES)[number];
@@ -51,20 +53,13 @@ export interface ICoverArt {
 export interface IHistogramBucket {
   rating: number;
   all: number;
-  critics: number;
-  audience: number;
 }
 
 export interface IAlbumStats {
-  criticScore: number | null;
-  criticAvgStars: number | null;
-  criticCount: number;
+  userScore: number | null;
   audienceScore: number | null;
-  audienceAvgStars: number | null;
-  audienceCount: number;
   overallAvgStars: number | null;
   totalRatings: number;
-  scoreSpread: number | null;
   histogram: IHistogramBucket[];
 }
 
@@ -84,6 +79,8 @@ export interface IAlbum extends Document {
   coverImageUrl?: string;
   spotifyId?: string;
   spotifyUrl?: string;
+  appleMusicUrl?: string;
+  releaseType?: 'album' | 'song';
   externalId?: string;
   externalSource?: 'spotify' | 'itunes' | 'seed' | 'community';
   stats: IAlbumStats;
@@ -95,7 +92,7 @@ export interface IAlbum extends Document {
 
 const DEFAULT_HISTOGRAM: IHistogramBucket[] = [
   0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5,
-].map((rating) => ({ rating, all: 0, critics: 0, audience: 0 }));
+].map((rating) => ({ rating, all: 0 }));
 
 const TrackItemSchema = new Schema<ITrackItem>(
   {
@@ -123,23 +120,16 @@ const HistogramBucketSchema = new Schema<IHistogramBucket>(
   {
     rating: { type: Number, required: true },
     all: { type: Number, default: 0 },
-    critics: { type: Number, default: 0 },
-    audience: { type: Number, default: 0 },
   },
   { _id: false }
 );
 
 const AlbumStatsSchema = new Schema<IAlbumStats>(
   {
-    criticScore: { type: Number, default: null },
-    criticAvgStars: { type: Number, default: null },
-    criticCount: { type: Number, default: 0 },
+    userScore: { type: Number, default: null },
     audienceScore: { type: Number, default: null },
-    audienceAvgStars: { type: Number, default: null },
-    audienceCount: { type: Number, default: 0 },
     overallAvgStars: { type: Number, default: null },
     totalRatings: { type: Number, default: 0 },
-    scoreSpread: { type: Number, default: null },
     histogram: { type: [HistogramBucketSchema], default: () => DEFAULT_HISTOGRAM },
   },
   { _id: false }
@@ -161,6 +151,8 @@ const AlbumSchema = new Schema<IAlbum>(
     coverImageUrl: { type: String, trim: true },
     spotifyId: { type: String, trim: true, index: true, sparse: true },
     spotifyUrl: { type: String, trim: true },
+    appleMusicUrl: { type: String, trim: true },
+    releaseType: { type: String, enum: ['album', 'song'], default: 'album' },
     externalId: { type: String, trim: true, index: true, sparse: true },
     externalSource: {
       type: String,
@@ -170,15 +162,10 @@ const AlbumSchema = new Schema<IAlbum>(
     stats: {
       type: AlbumStatsSchema,
       default: () => ({
-        criticScore: null,
-        criticAvgStars: null,
-        criticCount: 0,
+        userScore: null,
         audienceScore: null,
-        audienceAvgStars: null,
-        audienceCount: 0,
         overallAvgStars: null,
         totalRatings: 0,
-        scoreSpread: null,
         histogram: DEFAULT_HISTOGRAM,
       }),
     },

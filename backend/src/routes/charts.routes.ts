@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { getWeightedCharts } from '../services/charts.service.js';
+import {
+  fetchGlobalTop50Songs,
+  fetchIndiaTop50Songs,
+} from '../services/musicMetadata.service.js';
 import { Album, CANONICAL_GENRES } from '../models/Album.js';
 import { Review } from '../models/Review.js';
 
@@ -11,10 +15,32 @@ const chartsQuerySchema = z.object({
   decade: z.coerce.number().int().optional(),
   yearFrom: z.coerce.number().int().optional(),
   yearTo: z.coerce.number().int().optional(),
-  scoreMode: z.enum(['blended', 'critic', 'audience']).default('blended'),
   minRatings: z.coerce.number().int().min(1).max(50).default(1),
   page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+router.get('/global-50', async (_req, res) => {
+  try {
+    const data = await fetchGlobalTop50Songs();
+    res.json(data);
+  } catch (err: any) {
+    res.status(502).json({
+      error: err?.message || 'Unable to fetch Global Top 50 songs right now',
+    });
+  }
+});
+
+router.get('/india-50', async (req, res) => {
+  try {
+    const forceRefresh = req.query.refresh === 'true';
+    const data = await fetchIndiaTop50Songs(forceRefresh);
+    res.json(data);
+  } catch (err: any) {
+    res.status(502).json({
+      error: err?.message || 'Unable to fetch India Top 50 songs right now',
+    });
+  }
 });
 
 router.get('/', async (req, res) => {

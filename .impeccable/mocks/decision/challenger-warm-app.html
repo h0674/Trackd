@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Work+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{width:1440px;height:900px;overflow:hidden;background:#F7F3EC;color:#1D1B18;font-family:'Work Sans',sans-serif}
+  header{height:68px;background:#FFFFFF;border-bottom:1px solid #E6DFD3;display:flex;align-items:center;justify-content:space-between;padding:0 56px}
+  .brand{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:22px;color:#E35A2D}
+  nav{display:flex;gap:26px;font-size:14px;color:#5D574F;font-weight:500}
+  .cta{background:#E35A2D;color:#FFFFFF;padding:10px 18px;border-radius:999px;font-weight:600;font-size:13px}
+  main{max-width:1240px;margin:0 auto;padding:38px 56px;display:grid;gap:30px}
+  .hero{background:#FFFFFF;border:1px solid #E6DFD3;border-radius:18px;padding:32px;display:grid;grid-template-columns:1.2fr 1fr;gap:36px;align-items:center}
+  h1{font-family:'Bricolage Grotesque',sans-serif;font-size:40px;line-height:1.1}
+  .search{margin-top:18px;display:flex;gap:10px}
+  .input{flex:1;background:#F7F3EC;border:1px solid #E2DBD0;border-radius:12px;padding:13px 16px;font-size:14px;color:#6E675E}
+  .btn{background:#E35A2D;color:#FFFFFF;border-radius:12px;padding:13px 22px;font-weight:600;font-size:14px}
+  .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+  .card{background:#FFFFFF;border:1px solid #E6DFD3;border-radius:14px;padding:12px}
+  .art{aspect-ratio:1/1;background:#DFD7CB;border-radius:10px;margin-bottom:10px}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">Trackd</div>
+    <nav><span>Discover</span><span>Catalog</span><span>Charts</span><span>Lists</span><span>Diary</span><span>Community</span></nav>
+    <div class="cta">+ Log Listen</div>
+  </header>
+  <main>
+    <section class="hero">
+      <div>
+        <h1>Rate every album you love.</h1>
+        <p style="margin-top:10px;color:#6E675E;font-size:15px;line-height:1.5">Search live music metadata to import cover art and tracklists in seconds, log your diary, and compare Taste-Match with friends.</p>
+        <div class="search"><div class="input">Search album, artist, or Spotify link...</div><div class="btn">Search</div></div>
+      </div>
+      <div style="background:#F7F3EC;border-radius:14px;padding:18px;display:flex;gap:16px;align-items:center">
+        <div style="width:128px;height:128px;border-radius:10px;background:#2F445C"></div>
+        <div>
+          <div style="font-family:'Bricolage Grotesque',sans-serif;font-size:22px;font-weight:700">In Rainbows</div>
+          <div style="font-size:13px;color:#6E675E">Radiohead · 2007</div>
+          <div style="margin-top:10px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#1E8E5A;font-weight:600">94 AUDIENCE · 92 CRITICS</div>
+        </div>
+      </div>
+    </section>
+    <section>
+      <div class="grid">
+        <div class="card"><div class="art" style="background:#2A3F54"></div><div style="font-size:13px;font-weight:600">Kind of Blue</div><div style="font-size:12px;color:#6E675E">Miles Davis</div></div>
+        <div class="card"><div class="art" style="background:#59333C"></div><div style="font-size:13px;font-weight:600">Loveless</div><div style="font-size:12px;color:#6E675E">My Bloody Valentine</div></div>
+        <div class="card"><div class="art" style="background:#2B4539"></div><div style="font-size:13px;font-weight:600">Blonde</div><div style="font-size:12px;color:#6E675E">Frank Ocean</div></div>
+        <div class="card"><div class="art" style="background:#4A3F2B"></div><div style="font-size:13px;font-weight:600">Illmatic</div><div style="font-size:12px;color:#6E675E">Nas</div></div>
+        <div class="card"><div class="art" style="background:#343752"></div><div style="font-size:13px;font-weight:600">Untrue</div><div style="font-size:12px;color:#6E675E">Burial</div></div>
+        <div class="card"><div class="art" style="background:#3E2F26"></div><div style="font-size:13px;font-weight:600">Pink Moon</div><div style="font-size:12px;color:#6E675E">Nick Drake</div></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

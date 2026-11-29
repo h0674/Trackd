@@ -42,7 +42,6 @@ export interface KindredListenerItem {
     username: string;
     displayName: string;
     role: string;
-    criticPublication?: string;
     avatarColor: string;
   };
   percentage: number;
@@ -261,7 +260,7 @@ export async function getKindredListeners(
   if (viewerReviews.length === 0) {
     const others = await User.find(
       { _id: { $ne: viewerId } },
-      { username: 1, displayName: 1, role: 1, criticPublication: 1, avatarColor: 1 }
+      { username: 1, displayName: 1, role: 1, avatarColor: 1 }
     )
       .limit(limit)
       .lean();
@@ -271,7 +270,6 @@ export async function getKindredListeners(
         username: u.username,
         displayName: u.displayName,
         role: u.role,
-        criticPublication: u.criticPublication,
         avatarColor: u.avatarColor,
       },
       percentage: 0,
@@ -295,7 +293,6 @@ export async function getKindredListeners(
       username: string;
       displayName: string;
       role: string;
-      criticPublication?: string;
       avatarColor: string;
     };
   }>([
@@ -374,7 +371,6 @@ export async function getKindredListeners(
         username: p.userDoc.username,
         displayName: p.userDoc.displayName,
         role: p.userDoc.role,
-        criticPublication: p.userDoc.criticPublication,
         avatarColor: p.userDoc.avatarColor,
       },
       percentage: pct,

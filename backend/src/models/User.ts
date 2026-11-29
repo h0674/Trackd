@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
 
-export type UserRole = 'user' | 'critic' | 'moderator';
+export type UserRole = 'user' | 'moderator';
 
 export interface IUser extends Document {
   _id: Types.ObjectId;
@@ -10,7 +10,6 @@ export interface IUser extends Document {
   displayName: string;
   bio: string;
   role: UserRole;
-  criticPublication?: string;
   avatarColor: string;
   topFourAlbums: Types.ObjectId[];
   followers: Types.ObjectId[];
@@ -55,18 +54,13 @@ const UserSchema = new Schema<IUser>(
     },
     role: {
       type: String,
-      enum: ['user', 'critic', 'moderator'],
+      enum: ['user', 'moderator'],
       default: 'user',
       index: true,
     },
-    criticPublication: {
-      type: String,
-      trim: true,
-      maxlength: 60,
-    },
     avatarColor: {
       type: String,
-      default: '#E5A93C',
+      default: '#38E08D',
     },
     topFourAlbums: {
       type: [{ type: Schema.Types.ObjectId, ref: 'Album' }],
