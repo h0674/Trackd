@@ -57,16 +57,20 @@ export function ChartsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialView: 'global50' | 'community' =
-    searchParams.get('view') === 'community' ||
-    searchParams.has('genre') ||
-    searchParams.has('decade')
+  const initialView: 'global50' | 'india50' | 'community' =
+    searchParams.get('view') === 'india50'
+      ? 'india50'
+      : searchParams.get('view') === 'community' ||
+        searchParams.has('genre') ||
+        searchParams.has('decade')
       ? 'community'
       : 'global50';
-  const [view, setView] = useState<'global50' | 'community'>(initialView);
+  const [view, setView] = useState<'global50' | 'india50' | 'community'>(initialView);
 
   const [global50, setGlobal50] = useState<Global50Response | null>(null);
   const [globalLoading, setGlobalLoading] = useState(true);
+  const [india50, setIndia50] = useState<Global50Response | null>(null);
+  const [indiaLoading, setIndiaLoading] = useState(false);
   const [filterText, setFilterText] = useState('');
   const [importingTrackId, setImportingTrackId] = useState<string | null>(null);
 
@@ -87,6 +91,17 @@ export function ChartsPage() {
         toast.error(err.message || 'Could not load Global Top 50 songs');
       })
       .finally(() => setGlobalLoading(false));
+  }, [view]);
+
+  useEffect(() => {
+    if (view !== 'india50') return;
+    setIndiaLoading(true);
+    apiFetch<Global50Response>('/api/charts/india-50')
+      .then(setIndia50)
+      .catch((err: any) => {
+        toast.error(err.message || 'Could not load India Top 50 songs');
+      })
+      .finally(() => setIndiaLoading(false));
   }, [view]);
 
   useEffect(() => {
@@ -112,8 +127,9 @@ export function ChartsPage() {
     setSearchParams(next);
   };
 
-  const handleSwitchView = (nextView: 'global50' | 'community') => {
+  const handleSwitchView = (nextView: 'global50' | 'india50' | 'community') => {
     setView(nextView);
+    setFilterText('');
     const next = new URLSearchParams(searchParams);
     if (nextView === 'global50') {
       next.delete('view');
@@ -150,7 +166,12 @@ export function ChartsPage() {
     }
   };
 
-  const filteredGlobalSongs = (global50?.items ?? []).filter((song) => {
+  const isTop50View = view === 'global50' || view === 'india50';
+  const activeTop50 = view === 'india50' ? india50 : global50;
+  const activeTop50Loading = view === 'india50' ? indiaLoading : globalLoading;
+  const activeChartLabel = view === 'india50' ? 'India Top 50' : 'Global Top 50';
+
+  const filteredTopSongs = (activeTop50?.items ?? []).filter((song) => {
     const q = filterText.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -165,10 +186,14 @@ export function ChartsPage() {
       <div className="flex flex-col justify-between gap-4 border-b border-[#242433] pb-5 lg:flex-row lg:items-end">
         <div>
           <h1 className="font-display text-3xl font-extrabold text-[#F5F3EE]">
-            {view === 'global50' ? 'Global Top 50 Songs' : 'Community Top Rated Charts'}
+            {view === 'global50'
+              ? 'Global Top 50 Songs'
+              : view === 'india50'
+              ? 'India Top 50 Songs'
+              : 'Community Top Rated Charts'}
           </h1>
           <p className="mt-1 text-sm text-[#A9A6B3]">
-            {view === 'global50'
+            {isTop50View
               ? 'Click any song to rate it, share reviews, or open it in your streaming app'
               : 'User-only Bayesian weighted rankings powered exclusively by listener ratings'}
           </p>
@@ -188,6 +213,17 @@ export function ChartsPage() {
           </button>
           <button
             type="button"
+            onClick={() => handleSwitchView('india50')}
+            className={`cursor-pointer whitespace-nowrap rounded-full px-4 py-1.5 font-semibold transition ${
+              view === 'india50'
+                ? 'bg-[#FF3D5A] text-white'
+                : 'text-[#A9A6B3] hover:text-[#F5F3EE]'
+            }`}
+          >
+            India Top 50
+          </button>
+          <button
+            type="button"
             onClick={() => handleSwitchView('community')}
             className={`cursor-pointer whitespace-nowrap rounded-full px-4 py-1.5 font-semibold transition ${
               view === 'community'
@@ -200,7 +236,7 @@ export function ChartsPage() {
         </div>
       </div>
 
-      {view === 'global50' ? (
+      {isTop50View ? (
         <>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#242433] bg-[#14141C] p-4">
             <div className="relative min-w-60 flex-1 sm:max-w-md">
@@ -212,7 +248,7 @@ export function ChartsPage() {
                 type="search"
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
-                placeholder="Filter Global Top 50 by song, artist, or genre..."
+                placeholder={`Filter ${activeChartLabel} by song, artist, or genre...`}
                 className="w-full rounded-full border border-[#2F2F42] bg-[#0A0A0E] py-2 pl-9 pr-4 text-sm text-[#F5F3EE] placeholder:text-[#8D8A9B] focus:border-[#FF3D5A] focus:outline-none"
               />
             </div>
@@ -230,17 +266,17 @@ export function ChartsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#242433]">
-                  {globalLoading ? (
+                  {activeTop50Loading ? (
                     <tr>
                       <td colSpan={4} className="px-4 py-12 text-center text-[#A9A6B3]">
                         <span className="inline-flex items-center gap-2">
                           <Loader2 size={16} className="animate-spin text-[#FF3D5A]" />
-                          Loading Global Top 50 songs...
+                          Loading {activeChartLabel} songs...
                         </span>
                       </td>
                     </tr>
-                  ) : filteredGlobalSongs.length > 0 ? (
-                    filteredGlobalSongs.map((song) => {
+                  ) : filteredTopSongs.length > 0 ? (
+                    filteredTopSongs.map((song) => {
                       const busy = importingTrackId === song.trackId;
                       return (
                         <tr
@@ -307,7 +343,7 @@ export function ChartsPage() {
                   ) : (
                     <tr>
                       <td colSpan={4} className="px-4 py-12 text-center text-[#A9A6B3]">
-                        No songs in Global Top 50 matched “{filterText}”.
+                        No songs in {activeChartLabel} matched “{filterText}”.
                       </td>
                     </tr>
                   )}
