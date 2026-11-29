@@ -29,7 +29,7 @@ export function HalfStarRating({
       role={readOnly ? 'img' : 'slider'}
       aria-label={`Rating ${value} out of 5 stars`}
       aria-valuenow={value}
-      aria-valuemin={0.5}
+      aria-valuemin={0}
       aria-valuemax={5}
     >
       {[1, 2, 3, 4, 5].map((starIdx) => {

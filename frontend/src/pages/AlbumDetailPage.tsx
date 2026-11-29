@@ -63,7 +63,7 @@ export function AlbumDetailPage() {
   const [sortTab, setSortTab] = useState<'popular' | 'recent' | 'highest' | 'lowest'>('popular');
   const [loading, setLoading] = useState(true);
 
-  const [myRating, setMyRating] = useState<number>(4);
+  const [myRating, setMyRating] = useState<number>(0);
   const [myText, setMyText] = useState('');
   const [myFavTrack, setMyFavTrack] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -88,6 +88,10 @@ export function AlbumDetailPage() {
         setMyRating(albumRes.viewerState.review.rating);
         setMyText(albumRes.viewerState.review.reviewText || '');
         setMyFavTrack(albumRes.viewerState.review.favoriteTrack || '');
+      } else {
+        setMyRating(0);
+        setMyText('');
+        setMyFavTrack('');
       }
     } catch {
       setDetail(null);
@@ -151,6 +155,10 @@ export function AlbumDetailPage() {
   const handleSaveReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!slug) return;
+    if (myRating < 0.5) {
+      toast.error('Please select a star rating before publishing');
+      return;
+    }
     setSubmitting(true);
     try {
       await apiFetch(`/api/albums/${slug}/reviews`, {
