@@ -1,4 +1,5 @@
 const TOKEN_KEY = 'trackd_auth_token';
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -36,7 +37,12 @@ export async function apiFetch<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const res = await fetch(path, {
+  const url =
+    path.startsWith('http://') || path.startsWith('https://')
+      ? path
+      : `${API_BASE}${path}`;
+
+  const res = await fetch(url, {
     ...options,
     headers,
     credentials: 'include',

@@ -18,6 +18,7 @@ import metadataRoutes from './routes/metadata.routes.js';
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
 
   app.use(
     helmet({
@@ -26,7 +27,14 @@ export function createApp() {
   );
   app.use(
     cors({
-      origin: env.clientOrigin,
+      origin(origin, callback) {
+        if (!origin) return callback(null, true);
+        const normalized = origin.replace(/\/+$/, '');
+        if (env.clientOrigins.includes(normalized) || env.clientOrigins.includes('*')) {
+          return callback(null, true);
+        }
+        return callback(new Error(`CORS blocked for origin: ${origin}`));
+      },
       credentials: true,
     })
   );
@@ -44,6 +52,10 @@ export function createApp() {
       })
     );
   }
+
+  app.get('/', (_req, res) => {
+    res.json({ ok: true, service: 'trackd-api', health: '/api/health' });
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'trackd-api' });

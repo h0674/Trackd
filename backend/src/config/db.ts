@@ -18,10 +18,11 @@ export async function connectDatabase(): Promise<void> {
 
   try {
     await mongoose.connect(env.mongodbUri, {
-      serverSelectionTimeoutMS: 2500,
+      serverSelectionTimeoutMS: env.nodeEnv === 'production' ? 15000 : 2500,
     });
     usingMemoryServer = false;
-    console.log(`[db] Connected to MongoDB at ${env.mongodbUri}`);
+    const redactedUri = env.mongodbUri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:***@');
+    console.log(`[db] Connected to MongoDB at ${redactedUri}`);
     return;
   } catch (err) {
     const canFallback =
