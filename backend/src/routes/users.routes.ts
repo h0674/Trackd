@@ -12,6 +12,7 @@ const router = Router();
 
 const directoryQuerySchema = z.object({
   q: z.string().trim().optional(),
+  following: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(60).default(30),
 });
 
@@ -19,14 +20,28 @@ const topFourSchema = z.object({
   albumIds: z.array(z.string().min(1)).max(4),
 });
 
-router.get('/', async (req, res) => {
+router.get('/', optionalAuth, async (req, res) => {
   const parsed = directoryQuerySchema.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid directory query' });
     return;
   }
 
+  const viewerFollowingSet = new Set(
+    (req.currentUser?.following ?? []).map((id) => id.toString())
+  );
+
   const filter: Record<string, unknown> = {};
+  if (parsed.data.following === 'true') {
+    if (!req.currentUser || viewerFollowingSet.size === 0) {
+      res.json({ items: [] });
+      return;
+    }
+    filter._id = { $in: req.currentUser.following };
+  } else if (req.currentUser) {
+    filter._id = { $ne: req.currentUser._id };
+  }
+
   if (parsed.data.q && parsed.data.q.length > 0) {
     const safeRegex = new RegExp(
       parsed.data.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
@@ -60,12 +75,21 @@ router.get('/', async (req, res) => {
       ratingsCount: countMap.get(u._id.toString()) ?? 0,
       followersCount: (u.followers ?? []).length,
       followingCount: (u.following ?? []).length,
+      isFollowing: req.currentUser ? viewerFollowingSet.has(u._id.toString()) : false,
     })),
   });
 });
 
 router.get('/discover/kindred', requireAuth, async (req, res) => {
-  const items = await getKindredListeners(req.currentUser!._id, 8);
+  const followingSet = new Set(
+    (req.currentUser!.following ?? []).map((id) => id.toString())
+  );
+  if (followingSet.size === 0) {
+    res.json({ items: [] });
+    return;
+  }
+  const all = await getKindredListeners(req.currentUser!._id, 20);
+  const items = all.filter((k) => followingSet.has(k.user._id)).slice(0, 8);
   res.json({ items });
 });
 

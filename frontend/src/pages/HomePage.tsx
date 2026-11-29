@@ -287,11 +287,7 @@ export function HomePage() {
             </h2>
             <p className="mt-0.5 text-sm text-[#A9A6B3]">
               {recs?.personalized
-                ? `Picked for your taste in ${recs.basedOnGenres.join(', ')}${
-                    recs.basedOnArtists.length > 0
-                      ? ` and artists like ${recs.basedOnArtists.join(', ')}`
-                      : ''
-                  }`
+                ? `Picked for your taste in ${recs.basedOnGenres.join(', ')}`
                 : 'Fresh streaming releases queued up for your next spin'}
             </p>
           </div>

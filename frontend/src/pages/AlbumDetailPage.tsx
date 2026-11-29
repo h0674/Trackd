@@ -62,6 +62,7 @@ export function AlbumDetailPage() {
   const [myFavTrack, setMyFavTrack] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [enriching, setEnriching] = useState(false);
+  const [likingId, setLikingId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     if (!slug) return;
@@ -117,6 +118,8 @@ export function AlbumDetailPage() {
       toast.info('Sign in to like reviews');
       return;
     }
+    if (likingId === reviewId) return;
+    setLikingId(reviewId);
     try {
       const res = await apiFetch<{ liked: boolean; likesCount: number }>(
         `/api/reviews/${reviewId}/like`,
@@ -130,7 +133,9 @@ export function AlbumDetailPage() {
         )
       );
     } catch (err: any) {
-      toast.error(err.message);
+      toast.error(err.message || 'Could not update like');
+    } finally {
+      setLikingId(null);
     }
   };
 
@@ -618,8 +623,10 @@ export function AlbumDetailPage() {
                         <div className="flex items-center gap-3">
                           <button
                             type="button"
+                            disabled={likingId === rev._id}
                             onClick={() => handleToggleLike(rev._id)}
-                            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 transition ${
+                            aria-label={rev.likedByViewer ? 'Unlike review' : 'Like review'}
+                            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 transition disabled:opacity-60 ${
                               rev.likedByViewer
                                 ? 'bg-[#FF3D5A]/15 text-[#FF3D5A]'
                                 : 'hover:bg-[#1C1C28] hover:text-[#F5F3EE]'

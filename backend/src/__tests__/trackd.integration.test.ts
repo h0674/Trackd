@@ -7,6 +7,7 @@ import { seedDatabase } from '../seed/seed.js';
 import {
   clearGlobalTop50Cache,
   clearSpotifyTokenCache,
+  spreadSameAlbumAndArtist,
 } from '../services/musicMetadata.service.js';
 
 let mongod: MongoMemoryServer;
@@ -310,6 +311,29 @@ describe('Trackd Metadata-First Integration Suite', () => {
     expect(peerKob.body.albumStats.userScore).toBe(95);
     expect(peerKob.body.albumStats.totalRatings).toBe(2);
 
+    // Like and unlike peer's review
+    const reviewId = peerKob.body.review._id;
+    const likeRes = await request(app)
+      .post(`/api/reviews/${reviewId}/like`)
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(likeRes.status).toBe(200);
+    expect(likeRes.body.liked).toBe(true);
+    expect(likeRes.body.likesCount).toBe(1);
+
+    const revListAfterLike = await request(app)
+      .get(`/api/albums/${importedKobSlug}/reviews`)
+      .set('Authorization', `Bearer ${userToken}`);
+    const likedItem = revListAfterLike.body.items.find((r: any) => r._id === reviewId);
+    expect(likedItem.likedByViewer).toBe(true);
+    expect(likedItem.likesCount).toBe(1);
+
+    const unlikeRes = await request(app)
+      .post(`/api/reviews/${reviewId}/like`)
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(unlikeRes.status).toBe(200);
+    expect(unlikeRes.body.liked).toBe(false);
+    expect(unlikeRes.body.likesCount).toBe(0);
+
     await request(app)
       .put(`/api/albums/${importedRamSlug}/reviews`)
       .set('Authorization', `Bearer ${userToken}`)
@@ -525,5 +549,42 @@ describe('Trackd Metadata-First Integration Suite', () => {
     } finally {
       recFetchSpy.mockRestore();
     }
+  });
+
+  it('8. Spaces same-album tracks >=3 positions apart and scopes Community (?following=true) to followed users', async () => {
+    const sample = [
+      { provider: 'deezer' as const, resultType: 'song' as const, externalId: '1', title: 'Track A1', artist: 'Band A', releaseYear: 2024, coverImageUrl: 'https://cdn/coverA.jpg', trackCount: 1 },
+      { provider: 'deezer' as const, resultType: 'song' as const, externalId: '2', title: 'Track A2', artist: 'Band A', releaseYear: 2024, coverImageUrl: 'https://cdn/coverA.jpg', trackCount: 1 },
+      { provider: 'deezer' as const, resultType: 'song' as const, externalId: '3', title: 'Track B1', artist: 'Band B', releaseYear: 2024, coverImageUrl: 'https://cdn/coverB.jpg', trackCount: 1 },
+      { provider: 'deezer' as const, resultType: 'song' as const, externalId: '4', title: 'Track C1', artist: 'Band C', releaseYear: 2024, coverImageUrl: 'https://cdn/coverC.jpg', trackCount: 1 },
+      { provider: 'deezer' as const, resultType: 'song' as const, externalId: '5', title: 'Track D1', artist: 'Band D', releaseYear: 2024, coverImageUrl: 'https://cdn/coverD.jpg', trackCount: 1 },
+      { provider: 'deezer' as const, resultType: 'song' as const, externalId: '6', title: 'Track E1', artist: 'Band E', releaseYear: 2024, coverImageUrl: 'https://cdn/coverE.jpg', trackCount: 1 },
+    ];
+    const spaced = spreadSameAlbumAndArtist(sample, 3);
+    const idxA1 = spaced.findIndex((i) => i.externalId === '1');
+    const idxA2 = spaced.findIndex((i) => i.externalId === '2');
+    expect(Math.abs(idxA2 - idxA1)).toBeGreaterThanOrEqual(4);
+
+    // Before following anyone, ?following=true returns 0 users
+    const beforeFollow = await request(app)
+      .get('/api/users?following=true')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(beforeFollow.status).toBe(200);
+    expect(beforeFollow.body.items).toHaveLength(0);
+
+    // Follow alex_crates, then ?following=true returns alex_crates
+    const followRes = await request(app)
+      .post('/api/users/alex_crates/follow')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(followRes.status).toBe(200);
+    expect(followRes.body.following).toBe(true);
+
+    const afterFollow = await request(app)
+      .get('/api/users?following=true')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(afterFollow.status).toBe(200);
+    expect(afterFollow.body.items).toHaveLength(1);
+    expect(afterFollow.body.items[0].username).toBe('alex_crates');
+    expect(afterFollow.body.items[0].isFollowing).toBe(true);
   });
 });

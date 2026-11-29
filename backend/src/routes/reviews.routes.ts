@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { Album } from '../models/Album.js';
 import { Review, isValidHalfStar } from '../models/Review.js';
@@ -55,6 +56,7 @@ router.get('/albums/:slug/reviews', optionalAuth, async (req, res) => {
   const viewerId = req.currentUser?._id.toString();
   const formatted = items.map((r) => ({
     ...r,
+    likesCount: (r.likes ?? []).length > 0 ? (r.likes ?? []).length : (r.likesCount ?? 0),
     likedByViewer: viewerId
       ? (r.likes ?? []).some((id) => id.toString() === viewerId)
       : false,
@@ -128,26 +130,33 @@ router.delete('/reviews/:id', requireAuth, async (req, res) => {
 });
 
 router.post('/reviews/:id/like', requireAuth, async (req, res) => {
-  const review = await Review.findById(req.params.id);
+  const reviewId = String(req.params.id || '');
+  if (!mongoose.Types.ObjectId.isValid(reviewId)) {
+    res.status(400).json({ error: 'Invalid review id' });
+    return;
+  }
+
+  const review = await Review.findById(reviewId, { _id: 1, likes: 1 }).lean();
   if (!review) {
     res.status(404).json({ error: 'Review not found' });
     return;
   }
 
   const uid = req.currentUser!._id;
-  const alreadyLiked = review.likes.some((id) => id.toString() === uid.toString());
+  const alreadyLiked = (review.likes ?? []).some((id) => id.toString() === uid.toString());
 
-  if (alreadyLiked) {
-    review.likes = review.likes.filter((id) => id.toString() !== uid.toString());
-  } else {
-    review.likes.push(uid);
-  }
-  review.likesCount = review.likes.length;
-  await review.save();
+  const updated = await Review.findByIdAndUpdate(
+    review._id,
+    alreadyLiked ? { $pull: { likes: uid } } : { $addToSet: { likes: uid } },
+    { new: true }
+  ).lean();
+
+  const likesCount = (updated?.likes ?? []).length;
+  await Review.updateOne({ _id: review._id }, { $set: { likesCount } });
 
   res.json({
     liked: !alreadyLiked,
-    likesCount: review.likesCount,
+    likesCount,
   });
 });
 
