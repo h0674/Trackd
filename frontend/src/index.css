@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-sans: "Hanken Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --bg-canvas: #0e0e11;
+  --bg-surface: #16161b;
+  --bg-elevated: #1f1f26;
+  --border-hairline: #2a2a34;
+  --ink-primary: #f3efe6;
+  --ink-secondary: #a6a096;
+  --ink-muted: #767169;
+  --accent-critic: #e5a93c;
+  --accent-audience: #34c77b;
+  --accent-crimson: #e05252;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom scrollbar matching dark listening room */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0e0e11;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a2a34;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3d3d4b;
+}
+
+:focus-visible {
+  outline: 2px solid #e5a93c;
+  outline-offset: 2px;
+}

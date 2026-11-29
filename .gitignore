@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.env.local
+backend/.env
+backend/.mongo-data/
+.mongo-data/
+*.log
+.vite/
+coverage/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
