@@ -19,7 +19,6 @@ import type {
 } from '../types';
 import { AlbumArtwork } from '../components/album/AlbumArtwork';
 import { AlbumCard } from '../components/album/AlbumCard';
-import { ScoreBadge } from '../components/album/ScoreBadge';
 import { HalfStarRating } from '../components/album/HalfStarRating';
 import { ItemOptionsMenu } from '../components/lists/ItemOptionsMenu';
 
@@ -142,8 +141,6 @@ export function HomePage() {
       </div>
     );
   }
-
-  const hero = data?.heroAlbum ?? null;
 
   return (
     <div className="mx-auto max-w-7xl space-y-12 px-4 py-8 sm:px-6">
@@ -388,65 +385,6 @@ export function HomePage() {
           </div>
         )}
       </section>
-
-      {/* Spotlight (once releases are rated) */}
-      {hero && (
-        <section
-          className="relative overflow-hidden rounded-2xl border border-[#242433] p-6 sm:p-8"
-          style={{
-            background:
-              'radial-gradient(circle at 18% 50%, rgba(255, 61, 90, 0.14), transparent 45%), #14141C',
-          }}
-        >
-          <div className="relative grid items-center gap-8 lg:grid-cols-[260px_1fr]">
-            <Link to={`/albums/${hero.slug}`} className="mx-auto w-56 sm:w-64 lg:w-full">
-              <AlbumArtwork
-                title={hero.title}
-                artist={hero.artist}
-                releaseYear={hero.releaseYear}
-                coverArt={hero.coverArt}
-                coverImageUrl={hero.coverImageUrl}
-              />
-            </Link>
-
-            <div className="space-y-4">
-              <div>
-                <h2 className="font-display text-3xl font-extrabold text-[#F5F3EE] sm:text-4xl">
-                  <Link to={`/albums/${hero.slug}`} className="hover:text-[#FF3D5A]">
-                    {hero.title}
-                  </Link>
-                </h2>
-                <p className="mt-1 text-base text-[#A9A6B3]">
-                  {hero.artist} · <span className="font-mono-num">{hero.releaseYear}</span> ·{' '}
-                  {hero.genres.join(' / ')}
-                </p>
-              </div>
-
-              <p className="max-w-2xl text-sm leading-relaxed text-[#A9A6B3]">
-                {hero.description}
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <ScoreBadge
-                  label="User Rating"
-                  score={hero.stats.userScore ?? hero.stats.audienceScore ?? null}
-                  avgStars={hero.stats.overallAvgStars}
-                  count={hero.stats.totalRatings}
-                />
-                <div className="flex flex-wrap items-center gap-2 pl-1">
-                  <Link
-                    to={`/albums/${hero.slug}`}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#FF3D5A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#FF556E]"
-                  >
-                    Read Reviews <ArrowRight size={15} />
-                  </Link>
-                  <ItemOptionsMenu target={{ type: 'album', album: hero }} />
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* Community Spotlight */}
       {data && data.topRated.length > 0 && (
