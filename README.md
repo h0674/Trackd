@@ -41,8 +41,13 @@
   - Half-star user ratings (`0.5`–`5.0 / 5`), 10-bucket rating distribution histogram, standout track tagging, review likes, and one-click streaming platform buttons (**Spotify**, **Apple Music**, **YouTube Music**, **Amazon Music**, **Deezer**, **SoundCloud**).
 - **Universal Three-Dot (`⋮`) Add-to-List Menu & Lists Tab (`/lists`)**:
   - Click `⋮` on any song, album, chart row, or tracklist track to add it to an existing list or create a new list inline via modal, plus a dedicated **Curated Lists** directory and builder (`/lists/new`).
-- **Global Top 50 & Community Bayesian Charts (`/charts`)**:
-  - Live **Global Top 50 Songs** chart with filtering and instant click-to-review, plus **Community Charts** ranked via a MongoDB Bayesian weighted aggregation pipeline.
+- **Global Top 50, India Top 50, Community Charts & Filtered Data Analytics (`/charts`)**:
+  - Live **Global Top 50** and **India Top 50** charts with instant click-to-review, plus **Community Charts** ranked via a MongoDB Bayesian weighted aggregation pipeline.
+  - Integrated **Filtered Analytics Dashboard** inside Community Charts with Genre, Decade, Release Type (`Album` / `Song`), Date Window (`All Time`, `Last 90d`, `Last 30d`, `Last 7d`), and Scope (`Community` / `My Ratings`) filters driving live KPIs and interactive Recharts visualizations.
+- **Trackd AI Assistant & AI-Powered Analytics Insights (`/api/ai/chat`, `/api/ai/analyze`)**:
+  - Floating **Trackd AI** music assistant grounded directly in MongoDB user ratings, reviews, Top 4 favorites, curated lists, catalog albums, Taste-Match %, and active chart filters.
+  - One-click **"Generate AI Insights"** on filtered chart data with seamless **"Continue in Chat"** follow-ups and clickable album recommendations.
+  - Supports **Google Gemini** (`GEMINI_API_KEY`) or any **OpenAI-compatible LLM** (`OPENAI_API_KEY` / `AI_BASE_URL`), with an automatic zero-key **local analytical fallback engine** so every feature works reliably out of the box.
 - **Personal Rated Catalog (`/albums`)**:
   - Dedicated shelf showing every song and album you have rated or reviewed, filterable by genre, decade, and sort order.
 - **Community & Listener Profiles (`/community`, `/u/:username`)**:
@@ -67,7 +72,7 @@ npm run install:all
 ```
 
 ### 2. Configure Environment (Optional)
-Create `Trackd/backend/.env` if you want to connect your own MongoDB URI or Spotify credentials (by default, the backend uses a persistent local `MongoMemoryServer` automatically if `mongod` is not running):
+Create `Trackd/backend/.env` if you want to connect your own MongoDB URI, Spotify credentials, or LLM API key for Trackd AI (by default, the backend uses a persistent local `MongoMemoryServer` automatically if `mongod` is not running, and Trackd AI uses its built-in data-grounded analytical engine if no LLM key is set):
 ```env
 PORT=5000
 MONGODB_URI=mongodb://127.0.0.1:27017/trackd
@@ -75,6 +80,13 @@ MONGO_FALLBACK_MEMORY=true
 JWT_SECRET=change-this-secret
 CLIENT_ORIGIN=http://localhost:5173
 NODE_ENV=development
+
+# Optional: Enable generative LLM responses for Trackd AI (falls back to built-in local engine if omitted)
+# GEMINI_API_KEY=your-gemini-api-key
+# GEMINI_MODEL=gemini-2.5-flash
+# OPENAI_API_KEY=your-openai-or-groq-api-key
+# AI_BASE_URL=https://api.openai.com/v1
+# AI_MODEL=gpt-4o-mini
 ```
 
 ### 3. Run Backend & Frontend
