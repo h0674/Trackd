@@ -6,15 +6,12 @@ import {
   LogOut,
   User as UserIcon,
   Menu,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useAiAssistant } from '../../context/AiAssistantContext';
 
 export function Navbar() {
   const { user, logout } = useAuth();
-  const { openAssistant } = useAiAssistant();
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
@@ -94,16 +91,6 @@ export function Navbar() {
 
           {user ? (
             <>
-              <button
-                type="button"
-                onClick={() => openAssistant()}
-                title="Open Trackd AI Assistant"
-                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[#FF3D5A]/45 bg-[#FF3D5A]/12 px-3 py-1 text-xs font-semibold text-[#F5F3EE] transition hover:border-[#FF3D5A] hover:bg-[#FF3D5A]/20"
-              >
-                <Sparkles size={13} className="text-[#FF3D5A]" />
-                <span className="hidden sm:inline">Trackd AI</span>
-              </button>
-
               <Link
                 to={`/u/${user.username}`}
                 className="flex items-center gap-2 rounded-full border border-[#242433] bg-[#14141C] px-3 py-1 text-sm text-[#F5F3EE] hover:border-[#3A3A52]"
