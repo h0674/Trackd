@@ -83,7 +83,7 @@ NODE_ENV=development
 
 # Optional: Enable generative LLM responses for Trackd AI (falls back to built-in local engine if omitted)
 # GEMINI_API_KEY=your-gemini-api-key
-# GEMINI_MODEL=gemini-2.5-flash
+# GEMINI_MODEL=gemini-3-flash-preview
 # OPENAI_API_KEY=your-openai-or-groq-api-key
 # AI_BASE_URL=https://api.openai.com/v1
 # AI_MODEL=gpt-4o-mini

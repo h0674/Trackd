@@ -889,61 +889,112 @@ describe('Trackd Metadata-First Integration Suite', () => {
   });
 
   it('14. Serves data-grounded Trackd AI Assistant chat and filtered analytics insights (local fallback + Gemini mode)', async () => {
-    const unauthRes = await request(app)
-      .post('/api/ai/chat')
-      .send({ message: 'Recommend an album' });
-    expect(unauthRes.status).toBe(401);
+    const prevGeminiKey = process.env.GEMINI_API_KEY;
+    const prevGoogleKey = process.env.GOOGLE_API_KEY;
+    const prevOpenAiKey = process.env.OPENAI_API_KEY;
+    process.env.GEMINI_API_KEY = '';
+    process.env.GOOGLE_API_KEY = '';
+    process.env.OPENAI_API_KEY = '';
 
-    const statusRes = await request(app)
-      .get('/api/ai/status')
-      .set('Authorization', `Bearer ${userToken}`);
-    expect(statusRes.status).toBe(200);
-    expect(statusRes.body.provider).toBe('local-engine');
+    try {
+      const unauthRes = await request(app)
+        .post('/api/ai/chat')
+        .send({ message: 'Recommend an album' });
+      expect(unauthRes.status).toBe(401);
 
-    const analyzeRes = await request(app)
-      .post('/api/ai/analyze')
-      .set('Authorization', `Bearer ${userToken}`)
-      .send({ filters: { genre: 'Jazz', scope: 'community' } });
-    expect(analyzeRes.status).toBe(200);
-    expect(analyzeRes.body.activeFilterLabel).toContain('Jazz');
-    expect(analyzeRes.body.summary).toContain('Kind of Blue');
-    expect(analyzeRes.body.insights.length).toBeGreaterThanOrEqual(2);
-    expect(analyzeRes.body.citedAlbums.length).toBeGreaterThanOrEqual(1);
+      const statusRes = await request(app)
+        .get('/api/ai/status')
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(statusRes.status).toBe(200);
+      expect(statusRes.body.provider).toBe('local-engine');
 
-    const tasteChatRes = await request(app)
-      .post('/api/ai/chat')
-      .set('Authorization', `Bearer ${userToken}`)
-      .send({
-        message: 'Am I a harsh or generous rater? Summarize my taste profile.',
-        filters: { genre: 'Jazz', scope: 'community' },
-      });
-    expect(tasteChatRes.status).toBe(200);
-    expect(tasteChatRes.body.mode).toBe('local-engine');
-    expect(tasteChatRes.body.reply).toContain('Kind of Blue');
-    expect(tasteChatRes.body.dataGrounded.userTotalRated).toBeGreaterThanOrEqual(2);
+      const analyzeRes = await request(app)
+        .post('/api/ai/analyze')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ filters: { genre: 'Jazz', scope: 'community' } });
+      expect(analyzeRes.status).toBe(200);
+      expect(analyzeRes.body.activeFilterLabel).toContain('Jazz');
+      expect(analyzeRes.body.summary).toContain('Kind of Blue');
+      expect(analyzeRes.body.insights.length).toBeGreaterThanOrEqual(2);
+      expect(analyzeRes.body.citedAlbums.length).toBeGreaterThanOrEqual(1);
 
-    const kindredChatRes = await request(app)
-      .post('/api/ai/chat')
-      .set('Authorization', `Bearer ${userToken}`)
-      .send({ message: 'Who has the closest Taste-Match to me?' });
-    expect(kindredChatRes.status).toBe(200);
-    expect(kindredChatRes.body.reply).toContain('Taste-Match');
+      const tasteChatRes = await request(app)
+        .post('/api/ai/chat')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({
+          message: 'Am I a harsh or generous rater? Summarize my taste profile.',
+          filters: { genre: 'Jazz', scope: 'community' },
+        });
+      expect(tasteChatRes.status).toBe(200);
+      expect(tasteChatRes.body.mode).toBe('local-engine');
+      expect(tasteChatRes.body.reply).toContain('Kind of Blue');
+      expect(tasteChatRes.body.dataGrounded.userTotalRated).toBeGreaterThanOrEqual(2);
 
-    // Verify Gemini LLM mode works cleanly when GEMINI_API_KEY is configured
+      const kindredChatRes = await request(app)
+        .post('/api/ai/chat')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ message: 'Who has the closest Taste-Match to me?' });
+      expect(kindredChatRes.status).toBe(200);
+      expect(kindredChatRes.body.reply).toContain('Taste-Match');
+    } finally {
+      if (prevGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevGeminiKey;
+      if (prevGoogleKey === undefined) delete process.env.GOOGLE_API_KEY;
+      else process.env.GOOGLE_API_KEY = prevGoogleKey;
+      if (prevOpenAiKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = prevOpenAiKey;
+    }
+
+    // Verify Gemini LLM mode (x-goog-api-key header, model fallback, and structured JSON analyze)
+    const savedGeminiKey = process.env.GEMINI_API_KEY;
     process.env.GEMINI_API_KEY = 'test-gemini-key';
-    const geminiSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const seenHeaders: string[] = [];
+    const seenUrls: string[] = [];
+    const geminiSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString();
-      if (url.includes('generativelanguage.googleapis.com')) {
+      seenUrls.push(url);
+      const headers = new Headers(init?.headers);
+      seenHeaders.push(headers.get('x-goog-api-key') || '');
+
+      // Simulate 429 rate-limit on gemini-3-flash-preview to verify automatic fallback to gemini-3.1-flash-lite
+      if (url.includes('models/gemini-3-flash-preview:generateContent')) {
+        return new Response(JSON.stringify({ error: { message: 'Quota exceeded' } }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (url.includes('models/gemini-3.1-flash-lite:generateContent')) {
+        const bodyJson = JSON.parse(String(init?.body || '{}'));
+        const isJsonMode = bodyJson?.generationConfig?.responseMimeType === 'application/json';
+        const replyText = isJsonMode
+          ? JSON.stringify({
+              summary:
+                'Gemini Analysis: Kind of Blue leads the Jazz cohort at 4.75★, outperforming the community baseline.',
+              insights: [
+                {
+                  title: 'Jazz Outperformance',
+                  detail: 'Kind of Blue drives strong listener consensus at 4.75★.',
+                  metric: '4.75★ avg',
+                  tone: 'positive',
+                },
+                {
+                  title: 'High Positive Share',
+                  detail: '100% of filtered Jazz ratings are 4.0★ or higher.',
+                  metric: '100% ≥ 4★',
+                  tone: 'highlight',
+                },
+              ],
+              suggestedFollowUps: ['Which Jazz album should I rate next?'],
+            })
+          : 'Your Jazz filter is led by Kind of Blue at 4.75★, well above the community mean.';
+
         return new Response(
           JSON.stringify({
             candidates: [
               {
                 content: {
-                  parts: [
-                    {
-                      text: 'Your Jazz filter is led by Kind of Blue at 4.75★, well above the community mean.',
-                    },
-                  ],
+                  parts: [{ text: replyText }],
                 },
               },
             ],
@@ -955,6 +1006,13 @@ describe('Trackd Metadata-First Integration Suite', () => {
     });
 
     try {
+      const geminiStatusRes = await request(app)
+        .get('/api/ai/status')
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(geminiStatusRes.status).toBe(200);
+      expect(geminiStatusRes.body.provider).toBe('gemini');
+      expect(geminiStatusRes.body.llmConfigured).toBe(true);
+
       const geminiChatRes = await request(app)
         .post('/api/ai/chat')
         .set('Authorization', `Bearer ${userToken}`)
@@ -964,9 +1022,26 @@ describe('Trackd Metadata-First Integration Suite', () => {
         });
       expect(geminiChatRes.status).toBe(200);
       expect(geminiChatRes.body.mode).toBe('gemini');
+      expect(geminiChatRes.body.model).toBe('gemini-3.1-flash-lite');
       expect(geminiChatRes.body.reply).toContain('Kind of Blue');
+
+      const geminiAnalyzeRes = await request(app)
+        .post('/api/ai/analyze')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ filters: { genre: 'Jazz', scope: 'community' } });
+      expect(geminiAnalyzeRes.status).toBe(200);
+      expect(geminiAnalyzeRes.body.mode).toBe('gemini');
+      expect(geminiAnalyzeRes.body.model).toBe('gemini-3.1-flash-lite');
+      expect(geminiAnalyzeRes.body.summary).toContain('Gemini Analysis');
+      expect(geminiAnalyzeRes.body.insights[0].title).toBe('Jazz Outperformance');
+      expect(geminiAnalyzeRes.body.suggestedFollowUps[0]).toContain('Jazz');
+
+      // Security check: API key passed via x-goog-api-key header, never in URL query string
+      expect(seenHeaders.every((h) => h === 'test-gemini-key')).toBe(true);
+      expect(seenUrls.every((u) => !u.includes('test-gemini-key'))).toBe(true);
     } finally {
-      delete process.env.GEMINI_API_KEY;
+      if (savedGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = savedGeminiKey;
       geminiSpy.mockRestore();
     }
   });

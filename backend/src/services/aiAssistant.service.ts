@@ -1,4 +1,5 @@
 import mongoose, { Types } from 'mongoose';
+import { z } from 'zod';
 import { env } from '../config/env.js';
 import { Album, type ICoverArt } from '../models/Album.js';
 import { AlbumList } from '../models/AlbumList.js';
@@ -111,17 +112,51 @@ interface GroundedContext {
   filteredAnalytics: FilteredAnalyticsResult | null;
 }
 
+const GEMINI_FALLBACK_MODELS = [
+  'gemini-3-flash-preview',
+  'gemini-3.1-flash-lite',
+  'gemini-flash-lite-latest',
+  'gemini-flash-latest',
+] as const;
+
+const geminiAnalyzeOutputSchema = z.object({
+  summary: z.string().trim().min(20).max(1200),
+  insights: z
+    .array(
+      z.object({
+        title: z.string().trim().min(2).max(90),
+        detail: z.string().trim().min(10).max(400),
+        metric: z.string().trim().max(40).optional(),
+        tone: z.enum(['positive', 'neutral', 'highlight']).default('neutral'),
+      })
+    )
+    .min(1)
+    .max(4),
+  suggestedFollowUps: z.array(z.string().trim().min(4).max(140)).min(1).max(3).optional(),
+});
+
+function getGeminiModelCandidates(primaryModel: string): string[] {
+  const ordered = [primaryModel.trim(), ...GEMINI_FALLBACK_MODELS].filter(Boolean);
+  return [...new Set(ordered)];
+}
+
 function getActiveLlmConfig(): {
   provider: AiEngineMode;
   model: string;
   apiKey: string;
   baseUrl: string;
 } {
-  const geminiKey = (process.env.GEMINI_API_KEY ?? env.geminiApiKey).trim();
+  const geminiKey = (
+    process.env.GEMINI_API_KEY ??
+    process.env.GOOGLE_API_KEY ??
+    env.geminiApiKey
+  ).trim();
   if (geminiKey) {
     return {
       provider: 'gemini',
-      model: (process.env.GEMINI_MODEL ?? env.geminiModel).trim() || 'gemini-2.5-flash',
+      model:
+        (process.env.GEMINI_MODEL ?? env.geminiModel).trim() ||
+        'gemini-3-flash-preview',
       apiKey: geminiKey,
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     };
@@ -151,6 +186,9 @@ export function getAiProviderStatus() {
     provider: cfg.provider,
     model: cfg.model,
     llmConfigured: cfg.provider !== 'local-engine',
+    ...(cfg.provider === 'gemini'
+      ? { fallbackModels: getGeminiModelCandidates(cfg.model) }
+      : {}),
   };
 }
 
@@ -454,47 +492,83 @@ function buildCompactPromptContext(ctx: GroundedContext): string {
 
 async function callExternalLlm(
   systemPrompt: string,
-  messages: AiChatHistoryItem[]
+  messages: AiChatHistoryItem[],
+  options?: { jsonMode?: boolean; maxTokens?: number }
 ): Promise<{ text: string; mode: 'gemini' | 'openai'; model: string } | null> {
   const cfg = getActiveLlmConfig();
   if (cfg.provider === 'local-engine' || !cfg.apiKey) {
     return null;
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12_000);
+  const maxTokens = options?.maxTokens ?? 700;
 
-  try {
-    if (cfg.provider === 'gemini') {
-      const url = `${cfg.baseUrl}/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemPrompt }],
+  if (cfg.provider === 'gemini') {
+    const candidates = getGeminiModelCandidates(cfg.model);
+    for (const candidateModel of candidates) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 14_000);
+      try {
+        const url = `${cfg.baseUrl}/models/${encodeURIComponent(candidateModel)}:generateContent`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': cfg.apiKey,
           },
-          contents: messages.map((m) => ({
-            role: m.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: m.content }],
-          })),
-          generationConfig: {
-            temperature: 0.55,
-            maxOutputTokens: 650,
-          },
-        }),
-      });
-      if (!res.ok) return null;
-      const json = (await res.json()) as any;
-      const text = json?.candidates?.[0]?.content?.parts
-        ?.map((p: any) => p.text || '')
-        .join('')
-        .trim();
-      if (!text) return null;
-      return { text, mode: 'gemini', model: cfg.model };
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: systemPrompt }],
+            },
+            contents: messages.map((m) => ({
+              role: m.role === 'assistant' ? 'model' : 'user',
+              parts: [{ text: m.content }],
+            })),
+            generationConfig: {
+              temperature: options?.jsonMode ? 0.35 : 0.55,
+              maxOutputTokens: maxTokens,
+              ...(options?.jsonMode ? { responseMimeType: 'application/json' } : {}),
+            },
+          }),
+        });
+
+        if (!res.ok) {
+          if (env.nodeEnv !== 'test') {
+            console.warn(
+              `[trackd-ai] Gemini model "${candidateModel}" returned HTTP ${res.status}; trying next fallback`
+            );
+          }
+          // Auth errors (401/403) won't succeed on another model, abort fallback loop immediately
+          if (res.status === 401 || res.status === 403) {
+            return null;
+          }
+          continue;
+        }
+
+        const json = (await res.json()) as any;
+        const text = json?.candidates?.[0]?.content?.parts
+          ?.map((p: any) => p.text || '')
+          .join('')
+          .trim();
+        if (text) {
+          return { text, mode: 'gemini', model: candidateModel };
+        }
+      } catch (err: any) {
+        if (env.nodeEnv !== 'test') {
+          console.warn(
+            `[trackd-ai] Gemini model "${candidateModel}" request error: ${err?.name || 'Error'}`
+          );
+        }
+      } finally {
+        clearTimeout(timeout);
+      }
     }
+    return null;
+  }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 14_000);
+  try {
     const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
@@ -504,8 +578,9 @@ async function callExternalLlm(
       signal: controller.signal,
       body: JSON.stringify({
         model: cfg.model,
-        temperature: 0.55,
-        max_tokens: 650,
+        temperature: options?.jsonMode ? 0.35 : 0.55,
+        max_tokens: maxTokens,
+        ...(options?.jsonMode ? { response_format: { type: 'json_object' } } : {}),
         messages: [
           { role: 'system', content: systemPrompt },
           ...messages.map((m) => ({ role: m.role, content: m.content })),
@@ -943,40 +1018,66 @@ export async function analyzeFilteredDataWithAi(params: {
   const deterministic = buildDeterministicInsights(ctx, analytics);
 
   let summary = deterministic.summary;
+  let insights: AiInsightBullet[] = deterministic.insights;
+  let suggestedFollowUps = [
+    `Which release in ${analytics.filters.label} best fits my taste?`,
+    `Why is ${analytics.topReleases[0]?.title || 'the top release'} leading this filter?`,
+    'Compare this filtered slice against my overall rating profile',
+  ];
   let mode: AiEngineMode = 'local-engine';
   let model = 'trackd-analytics-v1';
 
   if (analytics.kpis.totalReviews > 0) {
     const systemPrompt = [
-      'You are Trackd AI, a music data analytics expert.',
-      'Write a sharp, 2-to-3 sentence executive summary interpreting the active filtered music analytics slice below. Reference exact numbers (average rating, comparison vs community baseline, top release, genre/polarization trends) and tie one concrete recommendation to the logged-in listener.',
-      'Return plain text only (no markdown headings or code fences).',
+      'You are Trackd AI, a music data analytics expert powered by Google Gemini.',
+      'Analyze the filtered MongoDB music ratings slice in LIVE_TRACKD_DATA and return ONLY a valid JSON object matching this exact schema:',
+      '{"summary":"2-3 sentence executive summary citing exact star averages, delta vs platform mean, top release, and 1 personalized recommendation","insights":[{"title":"Short card title","detail":"1-2 sentence insight grounded strictly in the numbers","metric":"short KPI pill e.g. 4.65★","tone":"positive|neutral|highlight"}],"suggestedFollowUps":["question 1","question 2","question 3"]}',
+      'Include 3 or 4 insight cards covering score trend, sentiment/rating distribution, standout release or genre leader, and polarization or alignment with the logged-in user.',
+      'Never invent albums, artists, or numbers not present in LIVE_TRACKD_DATA.',
       `LIVE_TRACKD_DATA=${buildCompactPromptContext(ctx)}`,
     ].join('\n\n');
 
-    const llmResult = await callExternalLlm(systemPrompt, [
-      {
-        role: 'user',
-        content: `Analyze the filtered dataset "${analytics.filters.label}" and highlight the most meaningful analytical insights.`,
-      },
-    ]);
+    const llmResult = await callExternalLlm(
+      systemPrompt,
+      [
+        {
+          role: 'user',
+          content: `Generate structured analytical insights for the filtered dataset "${analytics.filters.label}".`,
+        },
+      ],
+      { jsonMode: true, maxTokens: 900 }
+    );
 
     if (llmResult?.text) {
-      summary = llmResult.text;
-      mode = llmResult.mode;
-      model = llmResult.model;
+      const cleaned = llmResult.text
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      try {
+        const parsed = geminiAnalyzeOutputSchema.safeParse(JSON.parse(cleaned));
+        if (parsed.success) {
+          summary = parsed.data.summary;
+          insights = parsed.data.insights;
+          if (parsed.data.suggestedFollowUps?.length) {
+            suggestedFollowUps = parsed.data.suggestedFollowUps;
+          }
+          mode = llmResult.mode;
+          model = llmResult.model;
+        }
+      } catch {
+        // Fallback: if LLM returned plain prose instead of JSON, still use its summary text
+        if (!cleaned.startsWith('{') && cleaned.length >= 20) {
+          summary = cleaned;
+          mode = llmResult.mode;
+          model = llmResult.model;
+        }
+      }
     }
   }
 
-  const suggestedFollowUps = [
-    `Which release in ${analytics.filters.label} best fits my taste?`,
-    `Why is ${analytics.topReleases[0]?.title || 'the top release'} leading this filter?`,
-    'Compare this filtered slice against my overall rating profile',
-  ];
-
   return {
     summary,
-    insights: deterministic.insights,
+    insights,
     recommendedAlbum: deterministic.recommendedAlbum,
     citedAlbums: deterministic.citedAlbums,
     suggestedFollowUps,

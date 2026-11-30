@@ -118,8 +118,27 @@ export function AiAssistantDrawer({
   useEffect(() => {
     if (open) {
       setTimeout(() => inputRef.current?.focus(), 120);
+      if (user) {
+        apiFetch<{
+          provider: 'gemini' | 'openai' | 'local-engine';
+          model: string;
+          llmConfigured: boolean;
+        }>('/api/ai/status')
+          .then((status) => {
+            setEngineBadge(
+              status.provider === 'gemini'
+                ? `Gemini (${status.model})`
+                : status.provider === 'openai'
+                ? `LLM (${status.model})`
+                : 'Trackd AI Engine'
+            );
+          })
+          .catch(() => {
+            // Keep existing badge if status check fails
+          });
+      }
     }
-  }, [open]);
+  }, [open, user]);
 
   useEffect(() => {
     if (scrollRef.current) {
