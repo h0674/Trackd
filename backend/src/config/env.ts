@@ -18,4 +18,9 @@ export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   spotifyClientId: process.env.SPOTIFY_CLIENT_ID || '',
   spotifyClientSecret: process.env.SPOTIFY_CLIENT_SECRET || '',
+  geminiApiKey: process.env.GEMINI_API_KEY || '',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  openaiApiKey: process.env.OPENAI_API_KEY || '',
+  aiBaseUrl: (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''),
+  aiModel: process.env.AI_MODEL || 'gpt-4o-mini',
 };

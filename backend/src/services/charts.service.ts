@@ -1,11 +1,13 @@
-import { type PipelineStage } from 'mongoose';
-import { Album } from '../models/Album.js';
+import mongoose, { type PipelineStage, Types } from 'mongoose';
+import { Album, type ICoverArt } from '../models/Album.js';
+import { Review } from '../models/Review.js';
 
 export interface ChartsQueryParams {
   genre?: string;
   decade?: number;
   yearFrom?: number;
   yearTo?: number;
+  releaseType?: 'all' | 'album' | 'song';
   minRatings?: number;
   page?: number;
   limit?: number;
@@ -22,13 +24,7 @@ export interface ChartAlbumItem {
   runtimeMinutes: number;
   releaseType?: 'album' | 'song';
   genres: string[];
-  coverArt: {
-    primaryColor: string;
-    secondaryColor: string;
-    accentColor: string;
-    motif: string;
-    labelCode: string;
-  };
+  coverArt: ICoverArt;
   coverImageUrl?: string;
   stats: {
     userScore: number | null;
@@ -68,6 +64,9 @@ export async function getWeightedCharts(
   const baseMatch: Record<string, unknown> = {};
   if (params.genre && params.genre !== 'all') {
     baseMatch.genres = params.genre;
+  }
+  if (params.releaseType && params.releaseType !== 'all') {
+    baseMatch.releaseType = params.releaseType;
   }
   if (params.decade) {
     baseMatch.releaseYear = {
@@ -254,5 +253,405 @@ export async function getWeightedCharts(
       genres: result?.genreFacets ?? [],
       decades: result?.decadeFacets ?? [],
     },
+  };
+}
+
+const RATINGS_SCALE = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+
+export interface AnalyticsFilterParams {
+  genre?: string;
+  decade?: number;
+  releaseType?: 'all' | 'album' | 'song';
+  days?: number;
+  minRating?: number;
+  scope?: 'community' | 'mine';
+}
+
+export interface AnalyticsReleaseMetric {
+  _id: string;
+  slug: string;
+  title: string;
+  artist: string;
+  releaseYear: number;
+  releaseType?: 'album' | 'song';
+  genres: string[];
+  coverArt: ICoverArt;
+  coverImageUrl?: string;
+  avgRating: number;
+  ratingsCount: number;
+  minRating: number;
+  maxRating: number;
+  ratingSpread: number;
+  stdDev: number;
+}
+
+export interface FilteredAnalyticsResult {
+  filters: {
+    genre: string;
+    decade: number | null;
+    releaseType: 'all' | 'album' | 'song';
+    days: number | null;
+    minRating: number | null;
+    scope: 'community' | 'mine';
+    label: string;
+  };
+  kpis: {
+    totalReviews: number;
+    uniqueReleases: number;
+    avgRating: number | null;
+    globalAvgRating: number | null;
+    deltaVsGlobal: number | null;
+    reviewsWithText: number;
+    highRatingSharePct: number;
+    topGenre: string | null;
+  };
+  ratingHistogram: { rating: number; count: number }[];
+  genreBreakdown: {
+    genre: string;
+    ratingsCount: number;
+    uniqueReleases: number;
+    avgRating: number;
+  }[];
+  decadeBreakdown: {
+    decade: number;
+    ratingsCount: number;
+    avgRating: number;
+  }[];
+  activityTimeline: {
+    date: string;
+    count: number;
+    avgRating: number;
+  }[];
+  topReleases: AnalyticsReleaseMetric[];
+  polarizingReleases: AnalyticsReleaseMetric[];
+  recentReviewSnippets: {
+    albumTitle: string;
+    artist: string;
+    rating: number;
+    reviewText: string;
+    createdAt: string;
+  }[];
+}
+
+export function formatAnalyticsFilterLabel(filters: {
+  genre: string;
+  decade: number | null;
+  releaseType: 'all' | 'album' | 'song';
+  days: number | null;
+  minRating: number | null;
+  scope: 'community' | 'mine';
+}): string {
+  const parts: string[] = [];
+  parts.push(filters.scope === 'mine' ? 'My Ratings' : 'Community');
+  if (filters.genre && filters.genre !== 'all') parts.push(filters.genre);
+  if (filters.decade) parts.push(`${filters.decade}s`);
+  if (filters.releaseType === 'album') parts.push('Albums Only');
+  if (filters.releaseType === 'song') parts.push('Songs Only');
+  if (filters.days) parts.push(`Last ${filters.days}d`);
+  if (filters.minRating) parts.push(`${filters.minRating}★+`);
+  return parts.join(' · ');
+}
+
+export async function getFilteredAnalytics(
+  params: AnalyticsFilterParams,
+  viewerUserId?: Types.ObjectId | string
+): Promise<FilteredAnalyticsResult> {
+  const genre = params.genre && params.genre !== 'all' ? params.genre : 'all';
+  const decade = params.decade && Number.isFinite(params.decade) ? params.decade : null;
+  const releaseType: 'all' | 'album' | 'song' =
+    params.releaseType === 'album' || params.releaseType === 'song'
+      ? params.releaseType
+      : 'all';
+  const days = params.days && params.days > 0 ? params.days : null;
+  const minRating =
+    params.minRating && params.minRating >= 0.5 && params.minRating <= 5
+      ? params.minRating
+      : null;
+  const scope: 'community' | 'mine' =
+    params.scope === 'mine' && viewerUserId ? 'mine' : 'community';
+
+  const reviewMatch: Record<string, unknown> = {};
+  if (scope === 'mine' && viewerUserId) {
+    reviewMatch.user =
+      typeof viewerUserId === 'string'
+        ? new mongoose.Types.ObjectId(viewerUserId)
+        : viewerUserId;
+  }
+  if (days) {
+    reviewMatch.createdAt = {
+      $gte: new Date(Date.now() - days * 24 * 60 * 60 * 1000),
+    };
+  }
+  if (minRating) {
+    reviewMatch.rating = { $gte: minRating };
+  }
+
+  const albumMatch: Record<string, unknown> = {};
+  if (genre !== 'all') {
+    albumMatch['albumDoc.genres'] = genre;
+  }
+  if (decade) {
+    albumMatch['albumDoc.releaseYear'] = { $gte: decade, $lte: decade + 9 };
+  }
+  if (releaseType !== 'all') {
+    albumMatch['albumDoc.releaseType'] = releaseType;
+  }
+
+  const pipeline: PipelineStage[] = [
+    ...(Object.keys(reviewMatch).length > 0 ? [{ $match: reviewMatch }] : []),
+    {
+      $lookup: {
+        from: 'albums',
+        localField: 'album',
+        foreignField: '_id',
+        as: 'albumDoc',
+      },
+    },
+    { $unwind: '$albumDoc' },
+    ...(Object.keys(albumMatch).length > 0 ? [{ $match: albumMatch }] : []),
+    {
+      $facet: {
+        summary: [
+          {
+            $group: {
+              _id: null,
+              totalReviews: { $sum: 1 },
+              uniqueAlbums: { $addToSet: '$album' },
+              avgRating: { $avg: '$rating' },
+              reviewsWithText: {
+                $sum: {
+                  $cond: [
+                    { $gt: [{ $strLenCP: { $ifNull: ['$reviewText', ''] } }, 0] },
+                    1,
+                    0,
+                  ],
+                },
+              },
+              highRatings: {
+                $sum: { $cond: [{ $gte: ['$rating', 4] }, 1, 0] },
+              },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              totalReviews: 1,
+              uniqueReleases: { $size: '$uniqueAlbums' },
+              avgRating: 1,
+              reviewsWithText: 1,
+              highRatings: 1,
+            },
+          },
+        ],
+        buckets: [{ $group: { _id: '$rating', count: { $sum: 1 } } }],
+        genres: [
+          { $unwind: '$albumDoc.genres' },
+          {
+            $group: {
+              _id: '$albumDoc.genres',
+              ratingsCount: { $sum: 1 },
+              albumsSet: { $addToSet: '$album' },
+              avgRating: { $avg: '$rating' },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              genre: '$_id',
+              ratingsCount: 1,
+              uniqueReleases: { $size: '$albumsSet' },
+              avgRating: { $round: ['$avgRating', 2] },
+            },
+          },
+          { $sort: { ratingsCount: -1, avgRating: -1 } },
+          { $limit: 8 },
+        ],
+        decades: [
+          {
+            $group: {
+              _id: {
+                $multiply: [
+                  { $floor: { $divide: ['$albumDoc.releaseYear', 10] } },
+                  10,
+                ],
+              },
+              ratingsCount: { $sum: 1 },
+              avgRating: { $avg: '$rating' },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              decade: '$_id',
+              ratingsCount: 1,
+              avgRating: { $round: ['$avgRating', 2] },
+            },
+          },
+          { $sort: { decade: 1 } },
+          { $limit: 8 },
+        ],
+        timeline: [
+          {
+            $group: {
+              _id: {
+                $dateToString: { format: '%Y-%m-%d', date: '$createdAt' },
+              },
+              count: { $sum: 1 },
+              avgRating: { $avg: '$rating' },
+            },
+          },
+          { $sort: { _id: -1 } },
+          { $limit: 14 },
+          { $sort: { _id: 1 } },
+          {
+            $project: {
+              _id: 0,
+              date: '$_id',
+              count: 1,
+              avgRating: { $round: ['$avgRating', 2] },
+            },
+          },
+        ],
+        releaseMetrics: [
+          {
+            $group: {
+              _id: '$album',
+              albumDoc: { $first: '$albumDoc' },
+              ratingsCount: { $sum: 1 },
+              avgRating: { $avg: '$rating' },
+              minRating: { $min: '$rating' },
+              maxRating: { $max: '$rating' },
+              stdDev: { $stdDevPop: '$rating' },
+            },
+          },
+          {
+            $project: {
+              _id: { $toString: '$_id' },
+              slug: '$albumDoc.slug',
+              title: '$albumDoc.title',
+              artist: '$albumDoc.artist',
+              releaseYear: '$albumDoc.releaseYear',
+              releaseType: '$albumDoc.releaseType',
+              genres: '$albumDoc.genres',
+              coverArt: '$albumDoc.coverArt',
+              coverImageUrl: '$albumDoc.coverImageUrl',
+              ratingsCount: 1,
+              avgRating: { $round: ['$avgRating', 2] },
+              minRating: 1,
+              maxRating: 1,
+              ratingSpread: { $round: [{ $subtract: ['$maxRating', '$minRating'] }, 2] },
+              stdDev: { $round: [{ $ifNull: ['$stdDev', 0] }, 2] },
+            },
+          },
+          { $sort: { avgRating: -1, ratingsCount: -1 } },
+          { $limit: 20 },
+        ],
+        recentSnippets: [
+          { $match: { reviewText: { $exists: true, $ne: '' } } },
+          { $sort: { createdAt: -1 } },
+          { $limit: 8 },
+          {
+            $project: {
+              _id: 0,
+              albumTitle: '$albumDoc.title',
+              artist: '$albumDoc.artist',
+              rating: 1,
+              reviewText: { $substrCP: ['$reviewText', 0, 200] },
+              createdAt: 1,
+            },
+          },
+        ],
+      },
+    },
+  ];
+
+  const [[agg], [globalAgg]] = await Promise.all([
+    Review.aggregate<{
+      summary: {
+        totalReviews: number;
+        uniqueReleases: number;
+        avgRating: number;
+        reviewsWithText: number;
+        highRatings: number;
+      }[];
+      buckets: { _id: number; count: number }[];
+      genres: FilteredAnalyticsResult['genreBreakdown'];
+      decades: FilteredAnalyticsResult['decadeBreakdown'];
+      timeline: FilteredAnalyticsResult['activityTimeline'];
+      releaseMetrics: AnalyticsReleaseMetric[];
+      recentSnippets: {
+        albumTitle: string;
+        artist: string;
+        rating: number;
+        reviewText: string;
+        createdAt: Date;
+      }[];
+    }>(pipeline),
+    Review.aggregate<{ avgRating: number }>([
+      { $group: { _id: null, avgRating: { $avg: '$rating' } } },
+    ]),
+  ]);
+
+  const summary = agg?.summary?.[0];
+  const totalReviews = summary?.totalReviews ?? 0;
+  const avgRating = summary ? Number(summary.avgRating.toFixed(2)) : null;
+  const globalAvgRating = globalAgg?.avgRating
+    ? Number(globalAgg.avgRating.toFixed(2))
+    : null;
+  const deltaVsGlobal =
+    avgRating !== null && globalAvgRating !== null
+      ? Number((avgRating - globalAvgRating).toFixed(2))
+      : null;
+
+  const bucketMap = new Map(
+    (agg?.buckets ?? []).map((b) => [b._id, b.count])
+  );
+  const releaseMetrics = agg?.releaseMetrics ?? [];
+  const topReleases = releaseMetrics.slice(0, 6);
+  const polarizingReleases = [...releaseMetrics]
+    .filter((r) => r.ratingsCount >= 2 && r.ratingSpread > 0)
+    .sort((a, b) => b.ratingSpread - a.ratingSpread || b.stdDev - a.stdDev)
+    .slice(0, 4);
+
+  const genreBreakdown = agg?.genres ?? [];
+  const filterMeta = { genre, decade, releaseType, days, minRating, scope };
+
+  return {
+    filters: {
+      ...filterMeta,
+      label: formatAnalyticsFilterLabel(filterMeta),
+    },
+    kpis: {
+      totalReviews,
+      uniqueReleases: summary?.uniqueReleases ?? 0,
+      avgRating,
+      globalAvgRating,
+      deltaVsGlobal,
+      reviewsWithText: summary?.reviewsWithText ?? 0,
+      highRatingSharePct:
+        totalReviews > 0
+          ? Math.round(((summary?.highRatings ?? 0) / totalReviews) * 100)
+          : 0,
+      topGenre: genreBreakdown[0]?.genre ?? null,
+    },
+    ratingHistogram: RATINGS_SCALE.map((rating) => ({
+      rating,
+      count: bucketMap.get(rating) ?? 0,
+    })),
+    genreBreakdown,
+    decadeBreakdown: agg?.decades ?? [],
+    activityTimeline: agg?.timeline ?? [],
+    topReleases,
+    polarizingReleases,
+    recentReviewSnippets: (agg?.recentSnippets ?? []).map((s) => ({
+      albumTitle: s.albumTitle,
+      artist: s.artist,
+      rating: s.rating,
+      reviewText: s.reviewText,
+      createdAt:
+        s.createdAt instanceof Date
+          ? s.createdAt.toISOString()
+          : String(s.createdAt),
+    })),
   };
 }

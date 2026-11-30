@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AddToListProvider } from './context/AddToListContext';
+import { AiAssistantProvider } from './context/AiAssistantContext';
 import { Navbar } from './components/layout/Navbar';
 
 import { LandingPage } from './pages/LandingPage';
@@ -150,7 +151,9 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <AddToListProvider>
-          <AppShell />
+          <AiAssistantProvider>
+            <AppShell />
+          </AiAssistantProvider>
         </AddToListProvider>
       </AuthProvider>
     </BrowserRouter>

@@ -7,6 +7,7 @@ import type { AlbumSummary, GlobalChartSong } from '../types';
 import { AlbumArtwork } from '../components/album/AlbumArtwork';
 import { ScoreBadge } from '../components/album/ScoreBadge';
 import { ItemOptionsMenu } from '../components/lists/ItemOptionsMenu';
+import { FilteredAnalyticsPanel } from '../components/charts/FilteredAnalyticsPanel';
 
 interface ChartAlbumItem {
   rank: number;
@@ -62,7 +63,11 @@ export function ChartsPage() {
       ? 'india50'
       : searchParams.get('view') === 'community' ||
         searchParams.has('genre') ||
-        searchParams.has('decade')
+        searchParams.has('decade') ||
+        searchParams.has('scope') ||
+        searchParams.has('days') ||
+        searchParams.has('releaseType') ||
+        searchParams.has('minRating')
       ? 'community'
       : 'global50';
   const [view, setView] = useState<'global50' | 'india50' | 'community'>(initialView);
@@ -80,6 +85,15 @@ export function ChartsPage() {
   const genre = searchParams.get('genre') || 'all';
   const decade = searchParams.get('decade') || '';
   const minRatings = searchParams.get('minRatings') || '1';
+  const releaseTypeParam = searchParams.get('releaseType');
+  const releaseType: 'all' | 'album' | 'song' =
+    releaseTypeParam === 'album' || releaseTypeParam === 'song'
+      ? releaseTypeParam
+      : 'all';
+  const days = searchParams.get('days') || '';
+  const minRating = searchParams.get('minRating') || '';
+  const scope: 'community' | 'mine' =
+    searchParams.get('scope') === 'mine' ? 'mine' : 'community';
   const page = Number(searchParams.get('page') || '1');
 
   useEffect(() => {
@@ -110,6 +124,7 @@ export function ChartsPage() {
     const params = new URLSearchParams();
     if (genre !== 'all') params.set('genre', genre);
     if (decade) params.set('decade', decade);
+    if (releaseType !== 'all') params.set('releaseType', releaseType);
     params.set('minRatings', minRatings);
     params.set('page', String(page));
     params.set('limit', '50');
@@ -117,7 +132,7 @@ export function ChartsPage() {
     apiFetch<ChartsResponse>(`/api/charts?${params.toString()}`)
       .then(setData)
       .finally(() => setLoading(false));
-  }, [view, genre, decade, minRatings, page]);
+  }, [view, genre, decade, releaseType, minRatings, page]);
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -420,6 +435,19 @@ export function ChartsPage() {
               )}
             </div>
           </div>
+
+          <FilteredAnalyticsPanel
+            genre={genre}
+            decade={decade}
+            releaseType={releaseType}
+            days={days}
+            minRating={minRating}
+            scope={scope}
+            onReleaseTypeChange={(val) => setParam('releaseType', val)}
+            onDaysChange={(val) => setParam('days', val)}
+            onMinRatingChange={(val) => setParam('minRating', val)}
+            onScopeChange={(val) => setParam('scope', val === 'community' ? '' : val)}
+          />
 
           <div className="mt-6 overflow-hidden rounded-2xl border border-[#242433] bg-[#14141C]">
             <div className="overflow-x-auto">

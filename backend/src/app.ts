@@ -14,6 +14,7 @@ import chartsRoutes from './routes/charts.routes.js';
 import usersRoutes from './routes/users.routes.js';
 import submissionsRoutes from './routes/submissions.routes.js';
 import metadataRoutes from './routes/metadata.routes.js';
+import aiRoutes from './routes/ai.routes.js';
 
 export function createApp() {
   const app = express();
@@ -50,6 +51,15 @@ export function createApp() {
         legacyHeaders: false,
       })
     );
+    app.use(
+      '/api/ai',
+      rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max: 80,
+        standardHeaders: true,
+        legacyHeaders: false,
+      })
+    );
   }
 
   app.get('/', (_req, res) => {
@@ -69,6 +79,7 @@ export function createApp() {
   app.use('/api/users', usersRoutes);
   app.use('/api/submissions', submissionsRoutes);
   app.use('/api/metadata', metadataRoutes);
+  app.use('/api/ai', aiRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'API endpoint not found' });

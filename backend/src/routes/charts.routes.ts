@@ -1,12 +1,16 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { getWeightedCharts } from '../services/charts.service.js';
+import {
+  getFilteredAnalytics,
+  getWeightedCharts,
+} from '../services/charts.service.js';
 import {
   fetchGlobalTop50Songs,
   fetchIndiaTop50Songs,
 } from '../services/musicMetadata.service.js';
 import { Album, CANONICAL_GENRES } from '../models/Album.js';
 import { Review } from '../models/Review.js';
+import { optionalAuth } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -15,9 +19,19 @@ const chartsQuerySchema = z.object({
   decade: z.coerce.number().int().optional(),
   yearFrom: z.coerce.number().int().optional(),
   yearTo: z.coerce.number().int().optional(),
+  releaseType: z.enum(['all', 'album', 'song']).optional(),
   minRatings: z.coerce.number().int().min(1).max(50).default(1),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+const analyticsQuerySchema = z.object({
+  genre: z.string().trim().optional(),
+  decade: z.coerce.number().int().optional(),
+  releaseType: z.enum(['all', 'album', 'song']).optional(),
+  days: z.coerce.number().int().min(1).max(3650).optional(),
+  minRating: z.coerce.number().min(0.5).max(5).optional(),
+  scope: z.enum(['community', 'mine']).optional(),
 });
 
 router.get('/global-50', async (_req, res) => {
@@ -41,6 +55,17 @@ router.get('/india-50', async (req, res) => {
       error: err?.message || 'Unable to fetch India Top 50 songs right now',
     });
   }
+});
+
+router.get('/analytics', optionalAuth, async (req, res) => {
+  const parsed = analyticsQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid analytics filter parameters' });
+    return;
+  }
+
+  const data = await getFilteredAnalytics(parsed.data, req.currentUser?._id);
+  res.json(data);
 });
 
 router.get('/', async (req, res) => {

@@ -248,3 +248,127 @@ export interface GlobalChartSong {
   avgStars?: number | null;
   totalRatings?: number;
 }
+
+export interface AnalyticsFilterParams {
+  genre?: string;
+  decade?: number;
+  releaseType?: 'all' | 'album' | 'song';
+  days?: number;
+  minRating?: number;
+  scope?: 'community' | 'mine';
+}
+
+export interface AnalyticsReleaseMetric {
+  _id: string;
+  slug: string;
+  title: string;
+  artist: string;
+  releaseYear: number;
+  releaseType?: 'album' | 'song';
+  genres: string[];
+  coverArt: CoverArt;
+  coverImageUrl?: string;
+  avgRating: number;
+  ratingsCount: number;
+  minRating: number;
+  maxRating: number;
+  ratingSpread: number;
+  stdDev: number;
+}
+
+export interface FilteredAnalyticsResponse {
+  filters: {
+    genre: string;
+    decade: number | null;
+    releaseType: 'all' | 'album' | 'song';
+    days: number | null;
+    minRating: number | null;
+    scope: 'community' | 'mine';
+    label: string;
+  };
+  kpis: {
+    totalReviews: number;
+    uniqueReleases: number;
+    avgRating: number | null;
+    globalAvgRating: number | null;
+    deltaVsGlobal: number | null;
+    reviewsWithText: number;
+    highRatingSharePct: number;
+    topGenre: string | null;
+  };
+  ratingHistogram: { rating: number; count: number }[];
+  genreBreakdown: {
+    genre: string;
+    ratingsCount: number;
+    uniqueReleases: number;
+    avgRating: number;
+  }[];
+  decadeBreakdown: {
+    decade: number;
+    ratingsCount: number;
+    avgRating: number;
+  }[];
+  activityTimeline: {
+    date: string;
+    count: number;
+    avgRating: number;
+  }[];
+  topReleases: AnalyticsReleaseMetric[];
+  polarizingReleases: AnalyticsReleaseMetric[];
+  recentReviewSnippets: {
+    albumTitle: string;
+    artist: string;
+    rating: number;
+    reviewText: string;
+    createdAt: string;
+  }[];
+}
+
+export interface AiCitedAlbum {
+  _id: string;
+  slug: string;
+  title: string;
+  artist: string;
+  releaseYear: number;
+  genres: string[];
+  avgStars: number | null;
+  userScore: number | null;
+  totalRatings: number;
+  coverArt: CoverArt;
+  coverImageUrl?: string;
+  reason?: string;
+}
+
+export interface AiInsightBullet {
+  title: string;
+  detail: string;
+  metric?: string;
+  tone: 'positive' | 'neutral' | 'highlight';
+}
+
+export interface AiChatResponse {
+  reply: string;
+  mode: 'gemini' | 'openai' | 'local-engine';
+  model: string;
+  citedAlbums: AiCitedAlbum[];
+  suggestedPrompts: string[];
+  activeFilterLabel: string | null;
+  dataGrounded: {
+    userTotalRated: number;
+    catalogSize: number;
+    filteredReviewsCount?: number;
+    filteredReleasesCount?: number;
+  };
+}
+
+export interface AiAnalyzeResponse {
+  summary: string;
+  insights: AiInsightBullet[];
+  recommendedAlbum: AiCitedAlbum | null;
+  citedAlbums: AiCitedAlbum[];
+  suggestedFollowUps: string[];
+  mode: 'gemini' | 'openai' | 'local-engine';
+  model: string;
+  activeFilterLabel: string;
+  analytics: FilteredAnalyticsResponse;
+}
