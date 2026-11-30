@@ -94,6 +94,30 @@ interface PopulatedUserReview {
   } | null;
 }
 
+interface MentionedListenerProfile {
+  username: string;
+  displayName: string;
+  bio: string;
+  totalRated: number;
+  avgRating: number | null;
+  reviews: {
+    rating: number;
+    reviewText: string;
+    favoriteTrack?: string;
+    album: AiCitedAlbum;
+  }[];
+}
+
+interface CommunityRecentReview {
+  username: string;
+  displayName: string;
+  albumTitle: string;
+  artist: string;
+  releaseYear: number;
+  rating: number;
+  reviewSnippet: string;
+}
+
 interface GroundedContext {
   user: {
     id: string;
@@ -110,6 +134,9 @@ interface GroundedContext {
   communityAvgRating: number | null;
   catalogSize: number;
   filteredAnalytics: FilteredAnalyticsResult | null;
+  mentionedListeners: MentionedListenerProfile[];
+  communityUsers: { username: string; displayName: string }[];
+  recentCommunityReviews: CommunityRecentReview[];
 }
 
 const GEMINI_FALLBACK_MODELS = [
@@ -248,10 +275,84 @@ function hasActiveFilterObject(filters?: AnalyticsFilterParams | null): boolean 
   );
 }
 
+const QUERY_STOPWORDS = new Set([
+  'show', 'give', 'tell', 'list', 'find', 'get', 'see', 'view', 'check',
+  'what', 'which', 'who', 'how', 'why', 'when', 'where', 'are', 'was',
+  'did', 'does', 'has', 'have', 'had', 'can', 'could', 'would', 'should',
+  'the', 'and', 'for', 'with', 'from', 'about', 'into', 'over', 'than',
+  'this', 'that', 'these', 'those', 'their', 'them', 'they', 'his', 'her',
+  'rating', 'ratings', 'review', 'reviews', 'album', 'albums', 'song',
+  'songs', 'track', 'tracks', 'music', 'listen', 'next', 'recommend',
+  'recommendations', 'suggest', 'taste', 'profile', 'stats', 'chart',
+  'charts', 'filter', 'filtered', 'analytics', 'insights', 'trend', 'trends',
+  'community', 'global', 'india', 'user', 'users', 'listener', 'listeners',
+  'compare', 'match', 'kindred', 'harsh', 'generous', 'bias', 'genre',
+  'genres', 'decade', 'decades', 'best', 'most', 'top', 'all', 'mine',
+  'your', 'yours', 'our', 'ours', 'please', 'trackd', 'playlist',
+]);
+
+function extractNameCandidatesFromMessage(message?: string): string[] {
+  if (!message) return [];
+  const rawTokens = message
+    .toLowerCase()
+    .replace(/['’]s\b/g, '')
+    .replace(/[^a-z0-9@_-]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
+  const candidates = new Set<string>();
+  for (const raw of rawTokens) {
+    const clean = raw.replace(/^@+/, '');
+    if (clean.length < 3 || QUERY_STOPWORDS.has(clean)) continue;
+    candidates.add(clean);
+    // Also handle plural/possessive without apostrophe like "joes" -> "joe" or "aryans" -> "aryan"
+    if (clean.endsWith('s') && clean.length >= 4) {
+      const singular = clean.slice(0, -1);
+      if (!QUERY_STOPWORDS.has(singular)) {
+        candidates.add(singular);
+      }
+    }
+  }
+  return [...candidates];
+}
+
+function userMatchesTokens(
+  u: { username: string; displayName: string },
+  tokens: string[]
+): boolean {
+  if (tokens.length === 0) return false;
+  const uname = u.username.toLowerCase();
+  const displayWords = u.displayName
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 2);
+
+  for (const token of tokens) {
+    if (
+      uname === token ||
+      (token.length >= 3 && uname.startsWith(token)) ||
+      (uname.length >= 3 && token.startsWith(uname))
+    ) {
+      return true;
+    }
+    for (const w of displayWords) {
+      if (
+        w === token ||
+        (token.length >= 3 && w.startsWith(token)) ||
+        (w.length >= 3 && token.startsWith(w))
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 async function buildGroundedContext(
   user: IUser,
   filters?: AnalyticsFilterParams | null,
-  forceIncludeAnalytics = false
+  forceIncludeAnalytics = false,
+  message?: string
 ): Promise<GroundedContext> {
   const userId = user._id;
 
@@ -264,6 +365,8 @@ async function buildGroundedContext(
     catalogSize,
     communityAvgAgg,
     filteredAnalytics,
+    allUsers,
+    rawRecentCommunityReviews,
   ] = await Promise.all([
     getUserInsights(userId),
     Review.find({ user: userId })
@@ -294,6 +397,17 @@ async function buildGroundedContext(
     forceIncludeAnalytics || hasActiveFilterObject(filters)
       ? getFilteredAnalytics(filters ?? {}, userId)
       : Promise.resolve(null),
+    User.find({})
+      .select('_id username displayName bio')
+      .sort({ createdAt: -1 })
+      .limit(40)
+      .lean(),
+    Review.find({})
+      .sort({ updatedAt: -1 })
+      .limit(15)
+      .populate('user', 'username displayName')
+      .populate('album', 'title artist releaseYear')
+      .lean(),
   ]);
 
   const userReviews = (rawReviews as unknown as PopulatedUserReview[]).filter(
@@ -396,6 +510,78 @@ async function buildGroundedContext(
     .filter((a) => a && a.slug)
     .map((a) => toCitedAlbum(a, 'Pinned in your Top 4 Favorites'));
 
+  // Resolve any other community listeners explicitly mentioned in the chat message (e.g., "show joes ratings")
+  const nameTokens = extractNameCandidatesFromMessage(message);
+  const matchedUsers = allUsers
+    .filter(
+      (u) =>
+        u._id.toString() !== userId.toString() &&
+        userMatchesTokens(u, nameTokens)
+    )
+    .slice(0, 3);
+
+  const mentionedListeners: MentionedListenerProfile[] = [];
+  if (matchedUsers.length > 0) {
+    const matchedReviewsLists = await Promise.all(
+      matchedUsers.map((u) =>
+        Review.find({ user: u._id })
+          .sort({ rating: -1, updatedAt: -1 })
+          .limit(20)
+          .populate(
+            'album',
+            'slug title artist releaseYear genres coverArt coverImageUrl stats'
+          )
+          .lean()
+      )
+    );
+
+    for (let i = 0; i < matchedUsers.length; i++) {
+      const targetUser = matchedUsers[i];
+      const validRevs = (
+        matchedReviewsLists[i] as unknown as PopulatedUserReview[]
+      ).filter((r) => Boolean(r.album));
+      const avg =
+        validRevs.length > 0
+          ? Number(
+              (
+                validRevs.reduce((acc, r) => acc + r.rating, 0) /
+                validRevs.length
+              ).toFixed(2)
+            )
+          : null;
+      mentionedListeners.push({
+        username: targetUser.username,
+        displayName: targetUser.displayName,
+        bio: targetUser.bio || '',
+        totalRated: validRevs.length,
+        avgRating: avg,
+        reviews: validRevs.map((r) => ({
+          rating: r.rating,
+          reviewText: r.reviewText || '',
+          favoriteTrack: r.favoriteTrack,
+          album: toCitedAlbum(
+            r.album!,
+            `Rated ${r.rating.toFixed(1)}★ by @${targetUser.username}`
+          ),
+        })),
+      });
+    }
+  }
+
+  const recentCommunityReviews: CommunityRecentReview[] = (
+    rawRecentCommunityReviews as any[]
+  )
+    .filter((r) => r.user && r.album)
+    .map((r) => ({
+      username: r.user.username,
+      displayName: r.user.displayName,
+      albumTitle: r.album.title,
+      artist: r.album.artist,
+      releaseYear: r.album.releaseYear,
+      rating: r.rating,
+      reviewSnippet: (r.reviewText || '').slice(0, 140),
+    }));
+
   return {
     user: {
       id: userId.toString(),
@@ -419,6 +605,12 @@ async function buildGroundedContext(
       : null,
     catalogSize,
     filteredAnalytics,
+    mentionedListeners,
+    communityUsers: allUsers.slice(0, 25).map((u) => ({
+      username: u.username,
+      displayName: u.displayName,
+    })),
+    recentCommunityReviews,
   };
 }
 
@@ -450,6 +642,22 @@ function buildCompactPromptContext(ctx: GroundedContext): string {
       tier: k.tier,
       sharedAlbums: k.sharedAlbumsCount,
     })),
+    mentionedListeners: ctx.mentionedListeners.map((m) => ({
+      username: m.username,
+      displayName: m.displayName,
+      totalRated: m.totalRated,
+      avgRating: m.avgRating,
+      reviews: m.reviews.slice(0, 12).map((r) => ({
+        title: r.album.title,
+        artist: r.album.artist,
+        year: r.album.releaseYear,
+        genres: r.album.genres,
+        rating: r.rating,
+        reviewSnippet: r.reviewText.slice(0, 140),
+      })),
+    })),
+    communityUsers: ctx.communityUsers,
+    recentCommunityReviews: ctx.recentCommunityReviews.slice(0, 12),
     unratedRecommendationsFromCatalog: [
       ...ctx.peerRecommendations.slice(0, 4),
       ...ctx.catalogCandidates.slice(0, 6),
@@ -500,13 +708,13 @@ async function callExternalLlm(
     return null;
   }
 
-  const maxTokens = options?.maxTokens ?? 700;
+  const maxTokens = options?.maxTokens ?? 1600;
 
   if (cfg.provider === 'gemini') {
     const candidates = getGeminiModelCandidates(cfg.model);
     for (const candidateModel of candidates) {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 14_000);
+      const timeout = setTimeout(() => controller.abort(), 16_000);
       try {
         const url = `${cfg.baseUrl}/models/${encodeURIComponent(candidateModel)}:generateContent`;
         const res = await fetch(url, {
@@ -534,8 +742,9 @@ async function callExternalLlm(
 
         if (!res.ok) {
           if (env.nodeEnv !== 'test') {
+            const errTxt = (await res.text().catch(() => '')).slice(0, 180);
             console.warn(
-              `[trackd-ai] Gemini model "${candidateModel}" returned HTTP ${res.status}; trying next fallback`
+              `[trackd-ai] Gemini model "${candidateModel}" returned HTTP ${res.status}: ${errTxt}`
             );
           }
           // Auth errors (401/403) won't succeed on another model, abort fallback loop immediately
@@ -547,7 +756,8 @@ async function callExternalLlm(
 
         const json = (await res.json()) as any;
         const text = json?.candidates?.[0]?.content?.parts
-          ?.map((p: any) => p.text || '')
+          ?.filter((p: any) => !p?.thought)
+          .map((p: any) => p.text || '')
           .join('')
           .trim();
         if (text) {
@@ -617,7 +827,16 @@ function pickRelevantCitedAlbums(
 ): AiCitedAlbum[] {
   const q = message.toLowerCase();
 
-  // First check if user mentioned any specific genre or artist in the query
+  if (ctx.mentionedListeners.length > 0) {
+    const mentionedAlbums = ctx.mentionedListeners.flatMap((m) =>
+      m.reviews.map((r) => r.album)
+    );
+    if (mentionedAlbums.length > 0) {
+      return dedupeCitedAlbums(mentionedAlbums, 4);
+    }
+  }
+
+  // Next check if user mentioned any specific genre or artist in the query
   const pool: AiCitedAlbum[] = [
     ...ctx.peerRecommendations,
     ...ctx.catalogCandidates,
@@ -824,6 +1043,26 @@ function generateLocalChatReply(
   const q = message.toLowerCase();
   const { insights, user, communityAvgRating, kindred, filteredAnalytics } = ctx;
 
+  // Intent 0: Explicitly mentioned other listener(s) (e.g., "show joes ratings", "what did aryan rate?")
+  if (ctx.mentionedListeners.length > 0) {
+    const sections = ctx.mentionedListeners.map((listener) => {
+      if (listener.reviews.length === 0) {
+        return `**${listener.displayName}** (@${listener.username}) hasn't rated any songs or albums on Trackd yet.`;
+      }
+      const lines = listener.reviews
+        .slice(0, 8)
+        .map(
+          (r) =>
+            `- **${r.album.title}** by ${r.album.artist} (${r.album.releaseYear}) — **${r.rating.toFixed(1)}★**${
+              r.reviewText ? ` · *"${r.reviewText.slice(0, 90)}"*` : ''
+            }`
+        )
+        .join('\n');
+      return `Here are **${listener.displayName}**'s (@${listener.username}) ratings on Trackd (${listener.totalRated} rated, **${listener.avgRating?.toFixed(2)}★** avg):\n\n${lines}`;
+    });
+    return sections.join('\n\n');
+  }
+
   // Intent 1: Filtered data analytics questions
   if (
     filteredAnalytics &&
@@ -968,13 +1207,18 @@ export async function chatWithTrackdAi(params: {
   history?: AiChatHistoryItem[];
   filters?: AnalyticsFilterParams | null;
 }): Promise<AiChatResponse> {
-  const ctx = await buildGroundedContext(params.user, params.filters, false);
+  const ctx = await buildGroundedContext(
+    params.user,
+    params.filters,
+    false,
+    params.message
+  );
   const citedAlbums = pickRelevantCitedAlbums(params.message, ctx);
 
   const systemPrompt = [
     'You are Trackd AI, an insightful, concise music discovery and data analytics assistant built inside the Trackd social music rating platform.',
-    'Always ground your answers strictly in the live JSON database context provided below. Cite real album titles, artists, genres, star ratings (out of 5), Taste-Match percentages, and filtered analytics metrics from the data. Never invent albums or stats that are not in the data unless clearly labeled as general music context.',
-    'Keep responses well-structured, friendly, and concise (under 180 words, using short bullet points when helpful).',
+    'Always ground your answers strictly in the live JSON database context provided below. If the user asks about another listener (check mentionedListeners, communityUsers, and recentCommunityReviews), answer about THAT listener and NOT the logged-in user. Cite real album titles, artists, genres, star ratings (out of 5), Taste-Match percentages, and filtered analytics metrics from the data. Never invent albums, users, or stats that are not in the data.',
+    'Keep responses well-structured, friendly, and concise (under 200 words, using short bullet points when helpful).',
     `LIVE_TRACKD_DATA=${buildCompactPromptContext(ctx)}`,
   ].join('\n\n');
 
@@ -1045,7 +1289,7 @@ export async function analyzeFilteredDataWithAi(params: {
           content: `Generate structured analytical insights for the filtered dataset "${analytics.filters.label}".`,
         },
       ],
-      { jsonMode: true, maxTokens: 900 }
+      { jsonMode: true, maxTokens: 2048 }
     );
 
     if (llmResult?.text) {

@@ -936,6 +936,16 @@ describe('Trackd Metadata-First Integration Suite', () => {
         .send({ message: 'Who has the closest Taste-Match to me?' });
       expect(kindredChatRes.status).toBe(200);
       expect(kindredChatRes.body.reply).toContain('Taste-Match');
+
+      const peerRatingsChatRes = await request(app)
+        .post('/api/ai/chat')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ message: 'show alexs ratings' });
+      expect(peerRatingsChatRes.status).toBe(200);
+      expect(peerRatingsChatRes.body.reply).toContain('Alex Rivera');
+      expect(peerRatingsChatRes.body.reply).toContain('Kind of Blue');
+      expect(peerRatingsChatRes.body.reply).not.toContain('@maya_vinyl');
+      expect(peerRatingsChatRes.body.citedAlbums[0].reason).toContain('@alex_crates');
     } finally {
       if (prevGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
       else process.env.GEMINI_API_KEY = prevGeminiKey;

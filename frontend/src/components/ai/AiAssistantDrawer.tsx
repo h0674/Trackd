@@ -63,11 +63,17 @@ function FormattedReply({ text }: { text: string }) {
       {lines.map((raw, i) => {
         const line = raw.trim();
         if (!line) return <div key={i} className="h-1" />;
-        if (line.startsWith('- ') || line.startsWith('• ')) {
+        if (
+          line.startsWith('- ') ||
+          line.startsWith('• ') ||
+          /^\*\s+/.test(line)
+        ) {
           return (
             <div key={i} className="flex gap-2">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF3D5A]" />
-              <p className="flex-1">{renderFormattedLine(line.slice(2))}</p>
+              <p className="flex-1">
+                {renderFormattedLine(line.replace(/^(-|•|\*)\s+/, ''))}
+              </p>
             </div>
           );
         }
@@ -355,7 +361,24 @@ export function AiAssistantDrawer({
                       {msg.role === 'user' ? (
                         <p className="text-[13px] leading-relaxed">{msg.content}</p>
                       ) : (
-                        <FormattedReply text={msg.content} />
+                        <>
+                          <FormattedReply text={msg.content} />
+                          {msg.mode && (
+                            <p
+                              className={`mt-2 text-[10px] ${
+                                msg.mode === 'gemini' || msg.mode === 'openai'
+                                  ? 'text-[#38E08D]'
+                                  : 'text-[#8D8A9B]'
+                              }`}
+                            >
+                              {msg.mode === 'gemini'
+                                ? `Gemini · ${msg.model}`
+                                : msg.mode === 'openai'
+                                ? `LLM · ${msg.model}`
+                                : 'Trackd Local Engine'}
+                            </p>
+                          )}
+                        </>
                       )}
                     </div>
 
